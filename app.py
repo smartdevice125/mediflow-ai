@@ -37,7 +37,7 @@ WORD_FILE = "mediflow_report.docx"
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 if "doctor_name" not in st.session_state:
-    st.session_state.doctor_name = "د. حيدر"
+    st.session_state.doctor_name = "د. اوس"
 if "gemini_api_key" not in st.session_state:
     st.session_state.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
 if "records" not in st.session_state:
@@ -49,14 +49,7 @@ if "messages" not in st.session_state:
 
 
 def get_local_ip() -> str:
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except Exception:
-        return "192.168.10.67"
+   return "" 
 
 
 def inject_modern_theme():
