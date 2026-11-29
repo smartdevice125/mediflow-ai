@@ -409,9 +409,6 @@ else:
                     <p class="hero-title">🩺 MediFlow AI — {st.session_state.doctor_name}</p>
                     <p class="hero-sub">نظام تحديد كمية الجرعة وتقارير Excel / Word ومساعد Gemini التفاعلي</p>
                 </div>
-                <div style="background: rgba(15,23,42,0.75); border: 1px solid rgba(56,189,248,0.35); padding: 8px 14px; border-radius: 12px; font-size: 0.88rem; color: #7dd3fc;">
-                    📱 رابط الهاتف / الآيباد: <b>http://{local_ip}:8501</b>
-                </div>
             </div>
         </div>
         """,
@@ -437,7 +434,7 @@ else:
         )
     with m4:
         st.markdown(
-            f'<div class="metric-pill"><div class="metric-label">منفذ الشبكة</div><div class="metric-val">8501</div></div>',
+            f'<div class="metric-pill"><div class="metric-label">منفذ الشبكة</div><div class="metric-val">متصل</div></div>',
             unsafe_allow_html=True,
         )
 
