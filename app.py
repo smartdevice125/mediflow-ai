@@ -46,10 +46,14 @@ if "last_dose_result" not in st.session_state:
     st.session_state.last_dose_result = None
 if "messages" not in st.session_state:
     st.session_state.messages = []
+if "patient_timer_start" not in st.session_state:
+    st.session_state.patient_timer_start = time.time()
+if "patient_timer_owner" not in st.session_state:
+    st.session_state.patient_timer_owner = ""
 
 
 def get_local_ip() -> str:
-   return "" 
+   return ""
 
 
 def inject_modern_theme():
@@ -391,6 +395,9 @@ if not st.session_state.authenticated:
                 st.session_state.doctor_name = clean_doc
                 st.session_state.gemini_api_key = key_input_login.strip()
                 st.session_state.authenticated = True
+                if st.session_state.patient_timer_owner != clean_doc:
+                    st.session_state.patient_timer_owner = clean_doc
+                    st.session_state.patient_timer_start = time.time()
                 st.rerun()
             else:
                 st.error("الرمز السري غير صحيح؛ يرجى إدخال الرمز المعتمد لفتح الموقع.")
@@ -399,6 +406,16 @@ if not st.session_state.authenticated:
 
 else:
     local_ip = get_local_ip()
+
+    active_doctor = st.session_state.doctor_name.strip()
+    if active_doctor and active_doctor != st.session_state.patient_timer_owner:
+        st.session_state.patient_timer_owner = active_doctor
+        st.session_state.patient_timer_start = time.time()
+
+    elapsed_patient_sec = max(0, int(time.time() - st.session_state.patient_timer_start))
+    pt_mins, pt_secs = divmod(elapsed_patient_sec, 60)
+    pt_hrs, pt_mins = divmod(pt_mins, 60)
+    patient_time_str = f"{pt_hrs:02d}:{pt_mins:02d}:{pt_secs:02d}"
 
     # ===================== ترويسة علوية متطورة =====================
     st.markdown(
@@ -415,7 +432,7 @@ else:
         unsafe_allow_html=True,
     )
 
-    m1, m2, m3, m4 = st.columns(4)
+    m1, m2, m3, m4, m5 = st.columns(5)
     with m1:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">الطبيب المناوب</div><div class="metric-val">{st.session_state.doctor_name}</div></div>',
@@ -435,6 +452,11 @@ else:
     with m4:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">منفذ الشبكة</div><div class="metric-val">متصل</div></div>',
+            unsafe_allow_html=True,
+        )
+    with m5:
+        st.markdown(
+            f'<div class="metric-pill"><div class="metric-label">وقت المريض</div><div class="metric-val">{patient_time_str}</div></div>',
             unsafe_allow_html=True,
         )
 
@@ -459,6 +481,8 @@ else:
             st.rerun()
 
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
+            st.session_state.patient_timer_start = time.time()
+            st.session_state.patient_timer_owner = ""
             st.session_state.authenticated = False
             st.rerun()
 
