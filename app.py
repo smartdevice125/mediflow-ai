@@ -1,6 +1,4 @@
-from datetime import datetime
-import io
-import qrcode
+import time
 import os
 import re
 import socket
@@ -49,7 +47,10 @@ if "last_dose_result" not in st.session_state:
     st.session_state.last_dose_result = None
 if "messages" not in st.session_state:
     st.session_state.messages = []
-
+if "shift_start_time" not in st.session_state:
+    st.session_state.shift_start_time = time.time()
+if "shift_owner" not in st.session_state:
+    st.session_state.shift_owner = str(st.session_state.get("doctor_name", "")).strip()
 
 def get_local_ip() -> str:
    return "" 
@@ -442,7 +443,26 @@ else:
         )
 
     st.write("")
+_current_user = str(
+    st.session_state.get("doctor_name")
+    or st.session_state.get("dr_name")
+    or st.session_state.get("nurse_name")
+    or ""
+).strip()
 
+if _current_user and _current_user != st.session_state.shift_owner:
+    st.session_state.shift_owner = _current_user
+    st.session_state.shift_start_time = time.time()
+
+_elapsed_sec = max(0, int(time.time() - st.session_state.shift_start_time))
+_mins, _secs = divmod(_elapsed_sec, 60)
+_hrs, _mins = divmod(_mins, 60)
+_shift_clock = f"{_hrs:02d}:{_mins:02d}:{_secs:02d}"
+
+st.markdown(
+    f'<div class="metric-pill"><div class="metric-label">مناوبة المريض</div><div class="metric-val">{_shift_clock}</div><div class="metric-sub">{_current_user or "بانتظار الدخول"}</div></div>',
+    unsafe_allow_html=True,
+)
     with st.sidebar:
         st.markdown("### ⚙️ لوحة التحكم والإعدادات")
         updated_doc_name = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
@@ -463,6 +483,8 @@ else:
 
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
             st.session_state.authenticated = False
+            st.session_state.shift_start_time = time.time()
+        st.session_state.shift_owner = ""
             st.rerun()
 
  
