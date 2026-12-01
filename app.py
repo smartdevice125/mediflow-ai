@@ -401,7 +401,7 @@ if not st.session_state.authenticated:
 
 st.markdown("</div>", unsafe_allow_html=True)
  
-else:
+                else:
     local_ip = get_local_ip()
 
     # ===================== ترويسة علوية متطورة =====================
