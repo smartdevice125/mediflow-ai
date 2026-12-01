@@ -399,7 +399,7 @@ if not st.session_state.authenticated:
             else:
                 st.error("الرمز السري غير صحيح؛ يرجى إدخال الرمز المعتمد لفتح الموقع.")
 
-   st.markdown("</div>", unsafe_allow_html=True)
+st.markdown("</div>", unsafe_allow_html=True)
  
 else:
     local_ip = get_local_ip()
