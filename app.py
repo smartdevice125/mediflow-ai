@@ -350,6 +350,24 @@ def save_to_word(records: list) -> str:
     return os.path.abspath(WORD_FILE)
 
 
+@st.fragment(run_every=1)
+def render_nurse_shift_card():
+    active_doctor = st.session_state.doctor_name.strip()
+    if active_doctor and active_doctor != st.session_state.nurse_shift_owner:
+        st.session_state.nurse_shift_owner = active_doctor
+        st.session_state.nurse_shift_start = time.time()
+
+    elapsed_shift_sec = max(0, int(time.time() - st.session_state.nurse_shift_start))
+    sh_mins, sh_secs = divmod(elapsed_shift_sec, 60)
+    sh_hrs, sh_mins = divmod(sh_mins, 60)
+    nurse_shift_str = f"{sh_hrs:02d}:{sh_mins:02d}:{sh_secs:02d}"
+
+    st.markdown(
+        f'<div class="metric-pill"><div class="metric-label">مناوبة الممرض</div><div class="metric-val">{nurse_shift_str}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
 # ===================== شاشة تسجيل الدخول بالرمز السري 2004 واسم الدكتور =====================
 if not st.session_state.authenticated:
     st.markdown(
@@ -407,16 +425,6 @@ if not st.session_state.authenticated:
 
 local_ip = get_local_ip()
 
-active_doctor = st.session_state.doctor_name.strip()
-if active_doctor and active_doctor != st.session_state.nurse_shift_owner:
-    st.session_state.nurse_shift_owner = active_doctor
-    st.session_state.nurse_shift_start = time.time()
-
-elapsed_shift_sec = max(0, int(time.time() - st.session_state.nurse_shift_start))
-sh_mins, sh_secs = divmod(elapsed_shift_sec, 60)
-sh_hrs, sh_mins = divmod(sh_mins, 60)
-nurse_shift_str = f"{sh_hrs:02d}:{sh_mins:02d}:{sh_secs:02d}"
-
 # ===================== ترويسة علوية متطورة =====================
 st.markdown(
     f"""
@@ -455,10 +463,7 @@ with m4:
         unsafe_allow_html=True,
     )
 with m5:
-    st.markdown(
-        f'<div class="metric-pill"><div class="metric-label">مناوبة الممرض</div><div class="metric-val">{nurse_shift_str}</div></div>',
-        unsafe_allow_html=True,
-    )
+    render_nurse_shift_card()
 
 st.write("")
 
@@ -599,6 +604,3 @@ if chat_prompt:
     st.rerun()
 
 st.markdown("</div>", unsafe_allow_html=True)
-
-time.sleep(1)
-st.rerun()
