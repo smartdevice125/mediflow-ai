@@ -50,6 +50,30 @@ if "nurse_shift_start" not in st.session_state:
     st.session_state.nurse_shift_start = time.time()
 if "nurse_shift_owner" not in st.session_state:
     st.session_state.nurse_shift_owner = ""
+if "nurse_shift_paused" not in st.session_state:
+    st.session_state.nurse_shift_paused = False
+if "nurse_shift_paused_sec" not in st.session_state:
+    st.session_state.nurse_shift_paused_sec = 0
+
+
+def get_shift_elapsed_seconds() -> int:
+    active_doctor = st.session_state.doctor_name.strip()
+    if active_doctor and active_doctor != st.session_state.nurse_shift_owner:
+        st.session_state.nurse_shift_owner = active_doctor
+        st.session_state.nurse_shift_start = time.time()
+        st.session_state.nurse_shift_paused = False
+        st.session_state.nurse_shift_paused_sec = 0
+
+    if st.session_state.nurse_shift_paused:
+        return max(0, int(st.session_state.nurse_shift_paused_sec))
+    return max(0, int(time.time() - st.session_state.nurse_shift_start))
+
+
+def format_shift_duration(seconds: int) -> str:
+    sec = max(0, int(seconds))
+    mins, secs = divmod(sec, 60)
+    hrs, mins = divmod(mins, 60)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d}"
 
 
 def get_local_ip() -> str:
@@ -293,10 +317,11 @@ def ask_gemini_clean(
 
 
 def save_to_excel(row: dict) -> str:
-    headers = ["اسم الدكتور", "الوقت", "العمر", "الوزن (كغم)", "الحرارة (°C)", "كمية الجرعة", "الأساس الحسابي", "الملخص"]
+    headers = ["اسم الدكتور", "الوقت", "وقت المناوبة", "العمر", "الوزن (كغم)", "الحرارة (°C)", "كمية الجرعة", "الأساس الحسابي", "الملخص"]
     values = [
         row["name"],
         row["time"],
+        row.get("shift_time", "00:00:00"),
         row["age"],
         row["weight"],
         row["temp"],
@@ -329,7 +354,7 @@ def save_to_word(records: list) -> str:
     doc = Document()
     doc.add_heading("تقرير MediFlow AI", level=1)
 
-    headers = ["اسم الدكتور", "الوقت", "العمر", "الوزن", "الحرارة", "كمية الجرعة", "الأساس الحسابي"]
+    headers = ["اسم الدكتور", "الوقت", "وقت المناوبة", "العمر", "الوزن", "الحرارة", "كمية الجرعة", "الأساس الحسابي"]
     table = doc.add_table(rows=1, cols=len(headers))
     table.style = "Table Grid"
 
@@ -340,11 +365,12 @@ def save_to_word(records: list) -> str:
         cells = table.add_row().cells
         cells[0].text = str(r["name"])
         cells[1].text = str(r["time"])
-        cells[2].text = str(r["age"])
-        cells[3].text = str(r["weight"])
-        cells[4].text = str(r["temp"])
-        cells[5].text = str(r["dose_amount"])
-        cells[6].text = str(r["basis"])
+        cells[2].text = str(r.get("shift_time", "00:00:00"))
+        cells[3].text = str(r["age"])
+        cells[4].text = str(r["weight"])
+        cells[5].text = str(r["temp"])
+        cells[6].text = str(r["dose_amount"])
+        cells[7].text = str(r["basis"])
 
     doc.save(WORD_FILE)
     return os.path.abspath(WORD_FILE)
@@ -352,16 +378,7 @@ def save_to_word(records: list) -> str:
 
 @st.fragment(run_every=1)
 def render_nurse_shift_card():
-    active_doctor = st.session_state.doctor_name.strip()
-    if active_doctor and active_doctor != st.session_state.nurse_shift_owner:
-        st.session_state.nurse_shift_owner = active_doctor
-        st.session_state.nurse_shift_start = time.time()
-
-    elapsed_shift_sec = max(0, int(time.time() - st.session_state.nurse_shift_start))
-    sh_mins, sh_secs = divmod(elapsed_shift_sec, 60)
-    sh_hrs, sh_mins = divmod(sh_mins, 60)
-    nurse_shift_str = f"{sh_hrs:02d}:{sh_mins:02d}:{sh_secs:02d}"
-
+    nurse_shift_str = format_shift_duration(get_shift_elapsed_seconds())
     st.markdown(
         f'<div class="metric-pill"><div class="metric-label">مناوبة الممرض</div><div class="metric-val">{nurse_shift_str}</div></div>',
         unsafe_allow_html=True,
@@ -416,6 +433,8 @@ if not st.session_state.authenticated:
                 if st.session_state.nurse_shift_owner != clean_doc:
                     st.session_state.nurse_shift_owner = clean_doc
                     st.session_state.nurse_shift_start = time.time()
+                    st.session_state.nurse_shift_paused = False
+                    st.session_state.nurse_shift_paused_sec = 0
                 st.rerun()
             else:
                 st.error("الرمز السري غير صحيح؛ يرجى إدخال الرمز المعتمد لفتح الموقع.")
@@ -480,6 +499,16 @@ with st.sidebar:
     )
     st.session_state.gemini_api_key = new_key
 
+    shift_toggle_label = "▶️ استئناف المناوبة" if st.session_state.nurse_shift_paused else "⏸️ إيقاف المناوبة"
+    if st.button(shift_toggle_label, use_container_width=True):
+        if not st.session_state.nurse_shift_paused:
+            st.session_state.nurse_shift_paused_sec = get_shift_elapsed_seconds()
+            st.session_state.nurse_shift_paused = True
+        else:
+            st.session_state.nurse_shift_start = time.time() - st.session_state.nurse_shift_paused_sec
+            st.session_state.nurse_shift_paused = False
+        st.rerun()
+
     st.markdown("---")
     if st.button("🧹 مسح سجل الدردشة", use_container_width=True):
         st.session_state.messages = []
@@ -488,6 +517,8 @@ with st.sidebar:
     if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
         st.session_state.nurse_shift_start = time.time()
         st.session_state.nurse_shift_owner = ""
+        st.session_state.nurse_shift_paused = False
+        st.session_state.nurse_shift_paused_sec = 0
         st.session_state.authenticated = False
         st.rerun()
 
@@ -511,10 +542,12 @@ with c_in:
     if st.button("حفظ المعلومات", use_container_width=True):
         current_dose = st.session_state.last_dose_result or determine_dose_quantity_only(age, weight, temp, note)
         st.session_state.last_dose_result = current_dose
+        current_shift_str = format_shift_duration(get_shift_elapsed_seconds())
 
         row = {
             "name": st.session_state.doctor_name,
             "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "shift_time": current_shift_str,
             "age": age,
             "weight": weight,
             "temp": temp,
