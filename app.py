@@ -1,4 +1,6 @@
 from datetime import datetime
+import io
+import qrcode
 import os
 import re
 import socket
@@ -463,6 +465,7 @@ else:
             st.session_state.authenticated = False
             st.rerun()
 # --- باركود تحت زر قفل النظام داخل الشريط الجانبي ---
+ # --- باركود تحت زر قفل النظام داخل الشريط الجانبي ---
     _qr_doctor = (
         st.session_state.get("doctor_name")
         or st.session_state.get("dr_name")
@@ -549,11 +552,14 @@ else:
         f"Notes: {_qr_notes}"
     )
 
-    _qr_image = qrcode.make(_qr_summary)
-    _qr_buffer = io.BytesIO()
-    _qr_image.save(_qr_buffer, format="PNG")
-    _qr_buffer.seek(0)
-    st.image(_qr_buffer, caption="امسح الباركود لعرض بيانات الجرعة", width=165)
+    try:
+        _qr_img = qrcode.make(_qr_summary)
+        _qr_buf = io.BytesIO()
+        _qr_img.save(_qr_buf, format="PNG")
+        _qr_buf.seek(0)
+        st.image(_qr_buf, caption="امسح الباركود لعرض بيانات الجرعة", width=165)
+    except Exception as _qr_err:
+        st.caption(f"تعذر توليد رمز QR: {_qr_err}")
     # ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
     st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
     st.markdown("### 💊 القسم الأول: تحديد كمية الجرعة وحفظ المعلومات")
