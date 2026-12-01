@@ -53,7 +53,7 @@ if "nurse_shift_owner" not in st.session_state:
 
 
 def get_local_ip() -> str:
-   return ""
+    return ""
 
 
 def inject_modern_theme():
@@ -403,202 +403,202 @@ if not st.session_state.authenticated:
                 st.error("الرمز السري غير صحيح؛ يرجى إدخال الرمز المعتمد لفتح الموقع.")
 
         st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
 
-else:
-    local_ip = get_local_ip()
+local_ip = get_local_ip()
 
-    active_doctor = st.session_state.doctor_name.strip()
-    if active_doctor and active_doctor != st.session_state.nurse_shift_owner:
-        st.session_state.nurse_shift_owner = active_doctor
-        st.session_state.nurse_shift_start = time.time()
+active_doctor = st.session_state.doctor_name.strip()
+if active_doctor and active_doctor != st.session_state.nurse_shift_owner:
+    st.session_state.nurse_shift_owner = active_doctor
+    st.session_state.nurse_shift_start = time.time()
 
-    elapsed_shift_sec = max(0, int(time.time() - st.session_state.nurse_shift_start))
-    sh_mins, sh_secs = divmod(elapsed_shift_sec, 60)
-    sh_hrs, sh_mins = divmod(sh_mins, 60)
-    nurse_shift_str = f"{sh_hrs:02d}:{sh_mins:02d}:{sh_secs:02d}"
+elapsed_shift_sec = max(0, int(time.time() - st.session_state.nurse_shift_start))
+sh_mins, sh_secs = divmod(elapsed_shift_sec, 60)
+sh_hrs, sh_mins = divmod(sh_mins, 60)
+nurse_shift_str = f"{sh_hrs:02d}:{sh_mins:02d}:{sh_secs:02d}"
 
-    # ===================== ترويسة علوية متطورة =====================
-    st.markdown(
-        f"""
-        <div class="hero-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div>
-                    <p class="hero-title">🩺 MediFlow AI — {st.session_state.doctor_name}</p>
-                    <p class="hero-sub">نظام تحديد كمية الجرعة وتقارير Excel / Word ومساعد Gemini التفاعلي</p>
-                </div>
+# ===================== ترويسة علوية متطورة =====================
+st.markdown(
+    f"""
+    <div class="hero-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+                <p class="hero-title">🩺 MediFlow AI — {st.session_state.doctor_name}</p>
+                <p class="hero-sub">نظام تحديد كمية الجرعة وتقارير Excel / Word ومساعد Gemini التفاعلي</p>
             </div>
         </div>
-        """,
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+m1, m2, m3, m4, m5 = st.columns(5)
+with m1:
+    st.markdown(
+        f'<div class="metric-pill"><div class="metric-label">الطبيب المناوب</div><div class="metric-val">{st.session_state.doctor_name}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m2:
+    st.markdown(
+        f'<div class="metric-pill"><div class="metric-label">السجلات المحفوظة</div><div class="metric-val">{len(st.session_state.records)}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m3:
+    ai_status = "متصل وجاهز" if st.session_state.gemini_api_key.strip() else "بانتظار المفتاح"
+    st.markdown(
+        f'<div class="metric-pill"><div class="metric-label">حالة Gemini</div><div class="metric-val">{ai_status}</div></div>',
+        unsafe_allow_html=True,
+    )
+with m4:
+    st.markdown(
+        f'<div class="metric-pill"><div class="metric-label">منفذ الشبكة</div><div class="metric-val">متصل</div></div>',
+        unsafe_allow_html=True,
+    )
+with m5:
+    st.markdown(
+        f'<div class="metric-pill"><div class="metric-label">مناوبة الممرض</div><div class="metric-val">{nurse_shift_str}</div></div>',
         unsafe_allow_html=True,
     )
 
-    m1, m2, m3, m4, m5 = st.columns(5)
-    with m1:
-        st.markdown(
-            f'<div class="metric-pill"><div class="metric-label">الطبيب المناوب</div><div class="metric-val">{st.session_state.doctor_name}</div></div>',
-            unsafe_allow_html=True,
-        )
-    with m2:
-        st.markdown(
-            f'<div class="metric-pill"><div class="metric-label">السجلات المحفوظة</div><div class="metric-val">{len(st.session_state.records)}</div></div>',
-            unsafe_allow_html=True,
-        )
-    with m3:
-        ai_status = "متصل وجاهز" if st.session_state.gemini_api_key.strip() else "بانتظار المفتاح"
-        st.markdown(
-            f'<div class="metric-pill"><div class="metric-label">حالة Gemini</div><div class="metric-val">{ai_status}</div></div>',
-            unsafe_allow_html=True,
-        )
-    with m4:
-        st.markdown(
-            f'<div class="metric-pill"><div class="metric-label">منفذ الشبكة</div><div class="metric-val">متصل</div></div>',
-            unsafe_allow_html=True,
-        )
-    with m5:
-        st.markdown(
-            f'<div class="metric-pill"><div class="metric-label">مناوبة الممرض</div><div class="metric-val">{nurse_shift_str}</div></div>',
-            unsafe_allow_html=True,
-        )
+st.write("")
 
-    st.write("")
+with st.sidebar:
+    st.markdown("### ⚙️ لوحة التحكم والإعدادات")
+    updated_doc_name = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
+    if updated_doc_name.strip():
+        st.session_state.doctor_name = updated_doc_name.strip()
 
-    with st.sidebar:
-        st.markdown("### ⚙️ لوحة التحكم والإعدادات")
-        updated_doc_name = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
-        if updated_doc_name.strip():
-            st.session_state.doctor_name = updated_doc_name.strip()
+    new_key = st.text_input(
+        "مفتاح Gemini API",
+        value=st.session_state.gemini_api_key,
+        type="password",
+    )
+    st.session_state.gemini_api_key = new_key
 
-        new_key = st.text_input(
-            "مفتاح Gemini API",
-            value=st.session_state.gemini_api_key,
-            type="password",
-        )
-        st.session_state.gemini_api_key = new_key
-
-        st.markdown("---")
-        if st.button("🧹 مسح سجل الدردشة", use_container_width=True):
-            st.session_state.messages = []
-            st.rerun()
-
-        if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
-            st.session_state.nurse_shift_start = time.time()
-            st.session_state.nurse_shift_owner = ""
-            st.session_state.authenticated = False
-            st.rerun()
-
-    # ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
-    st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
-    st.markdown("### 💊 القسم الأول: تحديد كمية الجرعة وحفظ المعلومات")
-    c_in, c_out = st.columns([1, 1.25], gap="large")
-
-    with c_in:
-        age = st.number_input("العمر (سنة)", min_value=1, max_value=120, value=22)
-        weight = st.number_input("الوزن (كغم)", min_value=1.0, max_value=300.0, value=70.0, step=0.5)
-        temp = st.number_input("درجة الحرارة (°C)", min_value=30.0, max_value=45.0, value=38.2, step=0.1)
-        note = st.text_input("ملاحظة إضافية (اختياري)", placeholder="ملاحظات إضافية...")
-
-        # الزر الأول: تحديد كمية الجرعة فقط
-        if st.button("تحديد كمية الجرعة", type="primary", use_container_width=True):
-            st.session_state.last_dose_result = determine_dose_quantity_only(age, weight, temp, note)
-            st.success("تم تحديد كمية الجرعة حسب الوزن والعمر والحرارة.")
-
-        # الزر الثاني: حفظ المعلومات منفصل عنه تماماً
-        if st.button("حفظ المعلومات", use_container_width=True):
-            current_dose = st.session_state.last_dose_result or determine_dose_quantity_only(age, weight, temp, note)
-            st.session_state.last_dose_result = current_dose
-
-            row = {
-                "name": st.session_state.doctor_name,
-                "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "age": age,
-                "weight": weight,
-                "temp": temp,
-                "dose_amount": current_dose["dose_amount"],
-                "basis": current_dose["basis"],
-                "summary": current_dose["summary"],
-            }
-            st.session_state.records.append(row)
-            excel_path = save_to_excel(row)
-
-            st.success("تم حفظ المعلومات بنجاح.")
-            if excel_path:
-                st.caption(f"ملف Excel: {excel_path}")
-
-    with c_out:
-        st.markdown("#### 📋 كمية الجرعة المحددة")
-        if st.session_state.last_dose_result:
-            d = st.session_state.last_dose_result
-            st.markdown(
-                f'<div class="dose-box-amount"><b>كمية الجرعة:</b> {d["dose_amount"]}</div>',
-                unsafe_allow_html=True,
-            )
-            st.markdown(
-                f'<div class="dose-box-note"><b>الاعتماد الحسابي:</b><br>{d["basis"]}</div>',
-                unsafe_allow_html=True,
-            )
-            st.caption(d["summary"])
-        else:
-            st.info("أدخل الوزن والعمر ودرجة الحرارة واضغط **تحديد كمية الجرعة** لعرض الكمية فقط.")
-
-    if st.session_state.records:
-        st.markdown("#### 📊 سجل المعلومات المحفوظة")
-        st.dataframe(st.session_state.records, use_container_width=True)
-
-        b1, b2 = st.columns(2)
-        with b1:
-            if os.path.exists(EXCEL_FILE):
-                with open(EXCEL_FILE, "rb") as f:
-                    st.download_button(
-                        "📥 تحميل ملف Excel (.xlsx)",
-                        data=f.read(),
-                        file_name=EXCEL_FILE,
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        use_container_width=True,
-                    )
-        with b2:
-            if st.button("📄 تصدير جدول Word (.docx)", use_container_width=True):
-                word_path = save_to_word(st.session_state.records)
-                if word_path:
-                    st.success(f"تم إنشاء ملف Word: {word_path}")
-                    with open(word_path, "rb") as wf:
-                        st.download_button(
-                            "📥 تحميل ملف Word (.docx)",
-                            data=wf.read(),
-                            file_name=WORD_FILE,
-                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                            use_container_width=True,
-                        )
-
-    st.markdown("</div>", unsafe_allow_html=True)
-
-    # ===================== القسم السفلي: شات محادثة Gemini =====================
-    st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
-    st.markdown("### 🤖 القسم الثاني: شات محادثة Gemini")
-
-    if not st.session_state.gemini_api_key.strip():
-        st.warning("أدخل مفتاح Gemini API في الشريط الجانبي لتفعيل محادثة Gemini.")
-
-    for m in st.session_state.messages:
-        with st.chat_message(m["role"]):
-            st.markdown(m["content"])
-
-    chat_prompt = st.chat_input("اكتب رسالتك هنا...")
-    if chat_prompt:
-        st.session_state.messages.append({"role": "user", "content": chat_prompt})
-        reply = ask_gemini_clean(
-            prompt=chat_prompt,
-            api_key=st.session_state.gemini_api_key,
-            history=st.session_state.messages,
-            name=st.session_state.doctor_name,
-            age=age,
-            weight=weight,
-            temp=temp,
-            last_dose=st.session_state.last_dose_result,
-        )
-        st.session_state.messages.append({"role": "assistant", "content": reply})
+    st.markdown("---")
+    if st.button("🧹 مسح سجل الدردشة", use_container_width=True):
+        st.session_state.messages = []
         st.rerun()
 
-    st.markdown("</div>", unsafe_allow_html=True)
+    if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
+        st.session_state.nurse_shift_start = time.time()
+        st.session_state.nurse_shift_owner = ""
+        st.session_state.authenticated = False
+        st.rerun()
 
-    time.sleep(1)
+# ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
+st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
+st.markdown("### 💊 القسم الأول: تحديد كمية الجرعة وحفظ المعلومات")
+c_in, c_out = st.columns([1, 1.25], gap="large")
+
+with c_in:
+    age = st.number_input("العمر (سنة)", min_value=1, max_value=120, value=22)
+    weight = st.number_input("الوزن (كغم)", min_value=1.0, max_value=300.0, value=70.0, step=0.5)
+    temp = st.number_input("درجة الحرارة (°C)", min_value=30.0, max_value=45.0, value=38.2, step=0.1)
+    note = st.text_input("ملاحظة إضافية (اختياري)", placeholder="ملاحظات إضافية...")
+
+    # الزر الأول: تحديد كمية الجرعة فقط
+    if st.button("تحديد كمية الجرعة", type="primary", use_container_width=True):
+        st.session_state.last_dose_result = determine_dose_quantity_only(age, weight, temp, note)
+        st.success("تم تحديد كمية الجرعة حسب الوزن والعمر والحرارة.")
+
+    # الزر الثاني: حفظ المعلومات منفصل عنه تماماً
+    if st.button("حفظ المعلومات", use_container_width=True):
+        current_dose = st.session_state.last_dose_result or determine_dose_quantity_only(age, weight, temp, note)
+        st.session_state.last_dose_result = current_dose
+
+        row = {
+            "name": st.session_state.doctor_name,
+            "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "age": age,
+            "weight": weight,
+            "temp": temp,
+            "dose_amount": current_dose["dose_amount"],
+            "basis": current_dose["basis"],
+            "summary": current_dose["summary"],
+        }
+        st.session_state.records.append(row)
+        excel_path = save_to_excel(row)
+
+        st.success("تم حفظ المعلومات بنجاح.")
+        if excel_path:
+            st.caption(f"ملف Excel: {excel_path}")
+
+with c_out:
+    st.markdown("#### 📋 كمية الجرعة المحددة")
+    if st.session_state.last_dose_result:
+        d = st.session_state.last_dose_result
+        st.markdown(
+            f'<div class="dose-box-amount"><b>كمية الجرعة:</b> {d["dose_amount"]}</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="dose-box-note"><b>الاعتماد الحسابي:</b><br>{d["basis"]}</div>',
+            unsafe_allow_html=True,
+        )
+        st.caption(d["summary"])
+    else:
+        st.info("أدخل الوزن والعمر ودرجة الحرارة واضغط **تحديد كمية الجرعة** لعرض الكمية فقط.")
+
+if st.session_state.records:
+    st.markdown("#### 📊 سجل المعلومات المحفوظة")
+    st.dataframe(st.session_state.records, use_container_width=True)
+
+    b1, b2 = st.columns(2)
+    with b1:
+        if os.path.exists(EXCEL_FILE):
+            with open(EXCEL_FILE, "rb") as f:
+                st.download_button(
+                    "📥 تحميل ملف Excel (.xlsx)",
+                    data=f.read(),
+                    file_name=EXCEL_FILE,
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True,
+                )
+    with b2:
+        if st.button("📄 تصدير جدول Word (.docx)", use_container_width=True):
+            word_path = save_to_word(st.session_state.records)
+            if word_path:
+                st.success(f"تم إنشاء ملف Word: {word_path}")
+                with open(word_path, "rb") as wf:
+                    st.download_button(
+                        "📥 تحميل ملف Word (.docx)",
+                        data=wf.read(),
+                        file_name=WORD_FILE,
+                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        use_container_width=True,
+                    )
+
+st.markdown("</div>", unsafe_allow_html=True)
+
+# ===================== القسم السفلي: شات محادثة Gemini =====================
+st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
+st.markdown("### 🤖 القسم الثاني: شات محادثة Gemini")
+
+if not st.session_state.gemini_api_key.strip():
+    st.warning("أدخل مفتاح Gemini API في الشريط الجانبي لتفعيل محادثة Gemini.")
+
+for m in st.session_state.messages:
+    with st.chat_message(m["role"]):
+        st.markdown(m["content"])
+
+chat_prompt = st.chat_input("اكتب رسالتك هنا...")
+if chat_prompt:
+    st.session_state.messages.append({"role": "user", "content": chat_prompt})
+    reply = ask_gemini_clean(
+        prompt=chat_prompt,
+        api_key=st.session_state.gemini_api_key,
+        history=st.session_state.messages,
+        name=st.session_state.doctor_name,
+        age=age,
+        weight=weight,
+        temp=temp,
+        last_dose=st.session_state.last_dose_result,
+    )
+    st.session_state.messages.append({"role": "assistant", "content": reply})
     st.rerun()
+
+st.markdown("</div>", unsafe_allow_html=True)
+
+time.sleep(1)
+st.rerun()
