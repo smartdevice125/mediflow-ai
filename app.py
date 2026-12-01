@@ -1,4 +1,3 @@
-import time
 import os
 import re
 import socket
@@ -47,10 +46,7 @@ if "last_dose_result" not in st.session_state:
     st.session_state.last_dose_result = None
 if "messages" not in st.session_state:
     st.session_state.messages = []
-if "shift_start_time" not in st.session_state:
-    st.session_state.shift_start_time = time.time()
-if "shift_owner" not in st.session_state:
-    st.session_state.shift_owner = str(st.session_state.get("doctor_name", "")).strip()
+
 
 def get_local_ip() -> str:
    return "" 
@@ -399,13 +395,13 @@ if not st.session_state.authenticated:
             else:
                 st.error("الرمز السري غير صحيح؛ يرجى إدخال الرمز المعتمد لفتح الموقع.")
 
-st.markdown("</div>", unsafe_allow_html=True)
- 
- 
-local_ip = get_local_ip()
+        st.markdown("</div>", unsafe_allow_html=True)
+
+else:
+    local_ip = get_local_ip()
 
     # ===================== ترويسة علوية متطورة =====================
-st.markdown(
+    st.markdown(
         f"""
         <div class="hero-card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
@@ -419,51 +415,32 @@ st.markdown(
         unsafe_allow_html=True,
     )
 
-m1, m2, m3, m4 = st.columns(4)
-with m1:
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">الطبيب المناوب</div><div class="metric-val">{st.session_state.doctor_name}</div></div>',
             unsafe_allow_html=True,
         )
-with m2:
+    with m2:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">السجلات المحفوظة</div><div class="metric-val">{len(st.session_state.records)}</div></div>',
             unsafe_allow_html=True,
         )
-with m3:
+    with m3:
         ai_status = "متصل وجاهز" if st.session_state.gemini_api_key.strip() else "بانتظار المفتاح"
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">حالة Gemini</div><div class="metric-val">{ai_status}</div></div>',
             unsafe_allow_html=True,
         )
-with m4:
+    with m4:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">منفذ الشبكة</div><div class="metric-val">متصل</div></div>',
             unsafe_allow_html=True,
         )
 
     st.write("")
-_current_user = str(
-st.session_state.get("doctor_name")
-or st.session_state.get("dr_name")
-or st.session_state.get("nurse_name")
-or ""
-).strip()
 
-if _current_user and _current_user != st.session_state.shift_owner:
-    st.session_state.shift_owner = _current_user
-    st.session_state.shift_start_time = time.time()
-
-_elapsed_sec = max(0, int(time.time() - st.session_state.shift_start_time))
-_mins, _secs = divmod(_elapsed_sec, 60)
-_hrs, _mins = divmod(_mins, 60)
-_shift_clock = f"{_hrs:02d}:{_mins:02d}:{_secs:02d}"
-
-st.markdown(
-f'<div class="metric-pill"><div class="metric-label">مناوبة المريض</div><div class="metric-val">{_shift_clock}</div><div class="metric-sub">{_current_user or "بانتظار الدخول"}</div></div>',
-unsafe_allow_html=True,
-)
-with st.sidebar:
+    with st.sidebar:
         st.markdown("### ⚙️ لوحة التحكم والإعدادات")
         updated_doc_name = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
         if updated_doc_name.strip():
@@ -483,13 +460,10 @@ with st.sidebar:
 
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
             st.session_state.authenticated = False
-            st.session_state.shift_start_time = time.time()
-            st.session_state.shift_owner = ""
             st.rerun()
 
- 
     # ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
-st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
+    st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
     st.markdown("### 💊 القسم الأول: تحديد كمية الجرعة وحفظ المعلومات")
     c_in, c_out = st.columns([1, 1.25], gap="large")
 
@@ -601,4 +575,3 @@ st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
         st.rerun()
 
     st.markdown("</div>", unsafe_allow_html=True)
-import io, qrcode  # أضفه مع بقية الاستيرادات في الأعلى
