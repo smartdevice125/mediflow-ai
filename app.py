@@ -493,8 +493,7 @@ _qr_buf = io.BytesIO()
 _qr_img.save(_qr_buf, format="PNG")
 _qr_buf.seek(0)
 st.image(_qr_buf, caption="رمز QR", width=160)
-
-            row = {
+       row = {
                 "name": st.session_state.doctor_name,
                 "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "age": age,
