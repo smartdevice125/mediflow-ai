@@ -464,7 +464,7 @@ else:
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
             st.session_state.authenticated = False
             st.rerun()
-# --- باركود تحت زر قفل النظام داخل الشريط الجانبي ---
+
  # --- باركود تحت زر قفل النظام داخل الشريط الجانبي ---
     _qr_doctor = (
         st.session_state.get("doctor_name")
