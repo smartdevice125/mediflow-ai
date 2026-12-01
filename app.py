@@ -484,7 +484,7 @@ with st.sidebar:
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
             st.session_state.authenticated = False
             st.session_state.shift_start_time = time.time()
-        st.session_state.shift_owner = ""
+            st.session_state.shift_owner = ""
             st.rerun()
 
  
