@@ -425,18 +425,18 @@ with m1:
             f'<div class="metric-pill"><div class="metric-label">الطبيب المناوب</div><div class="metric-val">{st.session_state.doctor_name}</div></div>',
             unsafe_allow_html=True,
         )
-    with m2:
+with m2:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">السجلات المحفوظة</div><div class="metric-val">{len(st.session_state.records)}</div></div>',
             unsafe_allow_html=True,
         )
-    with m3:
+with m3:
         ai_status = "متصل وجاهز" if st.session_state.gemini_api_key.strip() else "بانتظار المفتاح"
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">حالة Gemini</div><div class="metric-val">{ai_status}</div></div>',
             unsafe_allow_html=True,
         )
-    with m4:
+with m4:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">منفذ الشبكة</div><div class="metric-val">متصل</div></div>',
             unsafe_allow_html=True,
