@@ -31,7 +31,7 @@ st.set_page_config(
 )
 
 ACCESS_PIN = "2004"
-EXCEL_FILE = "mediflow_data.xlsx"
+EXCEL_FILE = "mediflow_data_v2.xlsx"
 WORD_FILE = "mediflow_report.docx"
 
 if "authenticated" not in st.session_state:
@@ -317,17 +317,27 @@ def ask_gemini_clean(
 
 
 def save_to_excel(row: dict) -> str:
-    headers = ["اسم الدكتور", "الوقت", "وقت المناوبة", "العمر", "الوزن (كغم)", "الحرارة (°C)", "كمية الجرعة", "الأساس الحسابي", "الملخص"]
+    headers = [
+        "اسم الدكتور",
+        "تاريخ ووقت الحفظ",
+        "وقت المناوبة",
+        "العمر",
+        "الوزن (كغم)",
+        "الحرارة (°C)",
+        "كمية الجرعة",
+        "الأساس الحسابي",
+        "الملخص",
+    ]
     values = [
-        row["name"],
-        row["time"],
-        row.get("shift_time", "00:00:00"),
-        row["age"],
-        row["weight"],
-        row["temp"],
-        row["dose_amount"],
-        row["basis"],
-        row["summary"],
+        row["اسم الدكتور"],
+        row["تاريخ ووقت الحفظ"],
+        row["وقت المناوبة"],
+        row["العمر"],
+        row["الوزن (كغم)"],
+        row["الحرارة (°C)"],
+        row["كمية الجرعة"],
+        row["الأساس الحسابي"],
+        row["الملخص"],
     ]
 
     if not OPENPYXL_AVAILABLE:
@@ -354,7 +364,7 @@ def save_to_word(records: list) -> str:
     doc = Document()
     doc.add_heading("تقرير MediFlow AI", level=1)
 
-    headers = ["اسم الدكتور", "الوقت", "وقت المناوبة", "العمر", "الوزن", "الحرارة", "كمية الجرعة", "الأساس الحسابي"]
+    headers = ["اسم الدكتور", "تاريخ ووقت الحفظ", "وقت المناوبة", "العمر", "الوزن", "الحرارة", "كمية الجرعة", "الأساس الحسابي"]
     table = doc.add_table(rows=1, cols=len(headers))
     table.style = "Table Grid"
 
@@ -363,14 +373,14 @@ def save_to_word(records: list) -> str:
 
     for r in records:
         cells = table.add_row().cells
-        cells[0].text = str(r["name"])
-        cells[1].text = str(r["time"])
-        cells[2].text = str(r.get("shift_time", "00:00:00"))
-        cells[3].text = str(r["age"])
-        cells[4].text = str(r["weight"])
-        cells[5].text = str(r["temp"])
-        cells[6].text = str(r["dose_amount"])
-        cells[7].text = str(r["basis"])
+        cells[0].text = str(r["اسم الدكتور"])
+        cells[1].text = str(r["تاريخ ووقت الحفظ"])
+        cells[2].text = str(r["وقت المناوبة"])
+        cells[3].text = str(r["العمر"])
+        cells[4].text = str(r["الوزن (كغم)"])
+        cells[5].text = str(r["الحرارة (°C)"])
+        cells[6].text = str(r["كمية الجرعة"])
+        cells[7].text = str(r["الأساس الحسابي"])
 
     doc.save(WORD_FILE)
     return os.path.abspath(WORD_FILE)
@@ -545,15 +555,15 @@ with c_in:
         current_shift_str = format_shift_duration(get_shift_elapsed_seconds())
 
         row = {
-            "name": st.session_state.doctor_name,
-            "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "shift_time": current_shift_str,
-            "age": age,
-            "weight": weight,
-            "temp": temp,
-            "dose_amount": current_dose["dose_amount"],
-            "basis": current_dose["basis"],
-            "summary": current_dose["summary"],
+            "اسم الدكتور": st.session_state.doctor_name,
+            "تاريخ ووقت الحفظ": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "وقت المناوبة": current_shift_str,
+            "العمر": age,
+            "الوزن (كغم)": weight,
+            "الحرارة (°C)": temp,
+            "كمية الجرعة": current_dose["dose_amount"],
+            "الأساس الحسابي": current_dose["basis"],
+            "الملخص": current_dose["summary"],
         }
         st.session_state.records.append(row)
         excel_path = save_to_excel(row)
