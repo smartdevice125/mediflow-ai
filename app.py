@@ -399,8 +399,8 @@ if not st.session_state.authenticated:
             else:
                 st.error("الرمز السري غير صحيح؛ يرجى إدخال الرمز المعتمد لفتح الموقع.")
 
-        st.markdown("</div>", unsafe_allow_html=True)
-
+   st.markdown("</div>", unsafe_allow_html=True)
+ 
 else:
     local_ip = get_local_ip()
 
@@ -489,7 +489,7 @@ with st.sidebar:
 
  
     # ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
-    st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
+st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
     st.markdown("### 💊 القسم الأول: تحديد كمية الجرعة وحفظ المعلومات")
     c_in, c_out = st.columns([1, 1.25], gap="large")
 
