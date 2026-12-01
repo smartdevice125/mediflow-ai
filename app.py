@@ -460,7 +460,6 @@ else:
 
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
             st.session_state.authenticated = False
-            import io, qrcode  # أضفه مع بقية الاستيرادات في الأعلى
             st.rerun()
 
     # ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
@@ -484,9 +483,7 @@ else:
             current_dose = st.session_state.last_dose_result or determine_dose_quantity_only(age, weight, temp, note)
             st.session_state.last_dose_result = current_dose
 
-            import io, qrcode  # أضفه مع بقية الاستيرادات في الأعلى
-
-        row = {
+            row = {
                 "name": st.session_state.doctor_name,
                 "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "age": age,
