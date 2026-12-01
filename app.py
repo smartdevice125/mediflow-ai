@@ -461,13 +461,6 @@ else:
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
             st.session_state.authenticated = False
             import io, qrcode  # أضفه مع بقية الاستيرادات في الأعلى
-# --- إضافة رمز QR فقط ---
-_qr_text = st.text_input("نص أو ملخص الجرعة لرمز QR", key="qr_only_input")
-_qr_img = qrcode.make(_qr_text if _qr_text else "MediFlow AI")
-_qr_buf = io.BytesIO()
-_qr_img.save(_qr_buf, format="PNG")
-_qr_buf.seek(0)
-st.image(_qr_buf, caption="رمز QR", width=160)
             st.rerun()
 
     # ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
