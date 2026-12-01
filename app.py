@@ -405,7 +405,7 @@ st.markdown("</div>", unsafe_allow_html=True)
 local_ip = get_local_ip()
 
     # ===================== ترويسة علوية متطورة =====================
-    st.markdown(
+st.markdown(
         f"""
         <div class="hero-card">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
