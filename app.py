@@ -444,10 +444,10 @@ else:
 
     st.write("")
 _current_user = str(
-    st.session_state.get("doctor_name")
-    or st.session_state.get("dr_name")
-    or st.session_state.get("nurse_name")
-    or ""
+st.session_state.get("doctor_name")
+or st.session_state.get("dr_name")
+or st.session_state.get("nurse_name")
+or ""
 ).strip()
 
 if _current_user and _current_user != st.session_state.shift_owner:
@@ -460,8 +460,8 @@ _hrs, _mins = divmod(_mins, 60)
 _shift_clock = f"{_hrs:02d}:{_mins:02d}:{_secs:02d}"
 
 st.markdown(
-    f'<div class="metric-pill"><div class="metric-label">مناوبة المريض</div><div class="metric-val">{_shift_clock}</div><div class="metric-sub">{_current_user or "بانتظار الدخول"}</div></div>',
-    unsafe_allow_html=True,
+f'<div class="metric-pill"><div class="metric-label">مناوبة المريض</div><div class="metric-val">{_shift_clock}</div><div class="metric-sub">{_current_user or "بانتظار الدخول"}</div></div>',
+unsafe_allow_html=True,
 )
     with st.sidebar:
         st.markdown("### ⚙️ لوحة التحكم والإعدادات")
