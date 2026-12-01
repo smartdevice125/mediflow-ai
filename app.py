@@ -463,7 +463,7 @@ st.markdown(
 f'<div class="metric-pill"><div class="metric-label">مناوبة المريض</div><div class="metric-val">{_shift_clock}</div><div class="metric-sub">{_current_user or "بانتظار الدخول"}</div></div>',
 unsafe_allow_html=True,
 )
-    with st.sidebar:
+with st.sidebar:
         st.markdown("### ⚙️ لوحة التحكم والإعدادات")
         updated_doc_name = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
         if updated_doc_name.strip():
