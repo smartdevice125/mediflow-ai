@@ -1,3 +1,4 @@
+from datetime import datetime
 import os
 import re
 import socket
@@ -461,7 +462,98 @@ else:
         if st.button("🔒 قفل النظام / تسجيل خروج", use_container_width=True):
             st.session_state.authenticated = False
             st.rerun()
+# --- باركود تحت زر قفل النظام داخل الشريط الجانبي ---
+    _qr_doctor = (
+        st.session_state.get("doctor_name")
+        or st.session_state.get("dr_name")
+        or st.session_state.get("nurse_name")
+        or locals().get("doctor_name")
+        or locals().get("dr_name")
+        or locals().get("nurse_name")
+        or "-"
+    )
 
+    _qr_time = (
+        st.session_state.get("time")
+        or st.session_state.get("duration")
+        or st.session_state.get("duration_min")
+        or st.session_state.get("duration_hours")
+        or st.session_state.get("time_min")
+        or st.session_state.get("hours")
+        or st.session_state.get("minutes")
+        or st.session_state.get("infusion_time")
+        or st.session_state.get("period")
+        or locals().get("time")
+        or locals().get("duration")
+        or locals().get("duration_min")
+        or locals().get("duration_hours")
+        or locals().get("time_min")
+        or locals().get("hours")
+        or locals().get("minutes")
+        or locals().get("infusion_time")
+        or locals().get("period")
+        or ""
+    )
+    if str(_qr_time).strip() == "":
+        _qr_time = datetime.now().strftime("%I:%M %p")
+
+    _qr_dose = (
+        st.session_state.get("dose")
+        or st.session_state.get("dose_rate")
+        or st.session_state.get("flow_rate")
+        or st.session_state.get("drops_per_min")
+        or st.session_state.get("volume_ml")
+        or locals().get("dose")
+        or locals().get("dose_rate")
+        or locals().get("flow_rate")
+        or locals().get("drops_per_min")
+        or locals().get("volume_ml")
+        or "-"
+    )
+
+    _raw_temp = (
+        st.session_state.get("temperature")
+        or st.session_state.get("temp")
+        or locals().get("temperature")
+        or locals().get("temp")
+    )
+
+    _qr_notes = (
+        st.session_state.get("notes")
+        or st.session_state.get("note")
+        or locals().get("notes")
+        or locals().get("note")
+        or ""
+    )
+
+    try:
+        if _raw_temp is not None and str(_raw_temp).strip() != "":
+            _t_val = float(str(_raw_temp).replace("°C", "").strip())
+            _temp_status = (
+                f"حرارة مرتفعة ({_t_val}°C)"
+                if _t_val >= 37.5
+                else f"حرارة طبيعية ({_t_val}°C)"
+            )
+            _qr_notes = f"{_qr_notes} | {_temp_status}".strip(" |")
+    except Exception:
+        pass
+
+    if not _qr_notes:
+        _qr_notes = "-"
+
+    _qr_summary = (
+        f"MediFlow AI\n"
+        f"Doctor: {_qr_doctor}\n"
+        f"Time: {_qr_time}\n"
+        f"Dose: {_qr_dose}\n"
+        f"Notes: {_qr_notes}"
+    )
+
+    _qr_image = qrcode.make(_qr_summary)
+    _qr_buffer = io.BytesIO()
+    _qr_image.save(_qr_buffer, format="PNG")
+    _qr_buffer.seek(0)
+    st.image(_qr_buffer, caption="امسح الباركود لعرض بيانات الجرعة", width=165)
     # ===================== القسم العلوي: تحديد كمية الجرعة + حفظ المعلومات منفصل =====================
     st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
     st.markdown("### 💊 القسم الأول: تحديد كمية الجرعة وحفظ المعلومات")
