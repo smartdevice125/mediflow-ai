@@ -486,7 +486,7 @@ else:
 
             import io, qrcode  # أضفه مع بقية الاستيرادات في الأعلى
 
- row = {
+        row = {
                 "name": st.session_state.doctor_name,
                 "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "age": age,
