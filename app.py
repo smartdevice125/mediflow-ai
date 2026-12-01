@@ -420,7 +420,7 @@ st.markdown(
     )
 
 m1, m2, m3, m4 = st.columns(4)
-    with m1:
+with m1:
         st.markdown(
             f'<div class="metric-pill"><div class="metric-label">الطبيب المناوب</div><div class="metric-val">{st.session_state.doctor_name}</div></div>',
             unsafe_allow_html=True,
