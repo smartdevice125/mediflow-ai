@@ -578,9 +578,38 @@ else:
 import io, qrcode  # أضفه مع بقية الاستيرادات في الأعلى
 
 # --- إضافة رمز QR فقط ---
-_qr_text = st.text_input("نص أو ملخص الجرعة لرمز QR", key="qr_only_input")
-_qr_img = qrcode.make(_qr_text if _qr_text else "MediFlow AI")
+_qr_nurse = (
+    st.session_state.get("nurse_name")
+    or st.session_state.get("doctor_name")
+    or locals().get("nurse_name")
+    or locals().get("doctor_name")
+    or "-"
+)
+_qr_dose = (
+    st.session_state.get("dose_rate")
+    or st.session_state.get("flow_rate")
+    or st.session_state.get("drops_per_min")
+    or locals().get("dose_rate")
+    or locals().get("flow_rate")
+    or locals().get("drops_per_min")
+    or "-"
+)
+_qr_extra = (
+    st.session_state.get("dose_summary")
+    or st.session_state.get("patient_name")
+    or locals().get("dose_summary")
+    or locals().get("patient_name")
+    or "-"
+)
+
+_qr_text = (
+    f"MediFlow AI\n"
+    f"Nurse/Dr: {_qr_nurse}\n"
+    f"Dose/Rate: {_qr_dose}\n"
+    f"Info: {_qr_extra}"
+)
+_qr_img = qrcode.make(_qr_text)
 _qr_buf = io.BytesIO()
 _qr_img.save(_qr_buf, format="PNG")
 _qr_buf.seek(0)
-st.image(_qr_buf, caption="رمز QR", width=160)
+st.image(_qr_buf, caption="رمز QR التلقائي لملخص الجرعة", width=170)
