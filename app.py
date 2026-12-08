@@ -36,12 +36,32 @@ EXCEL_FILE = "mediflow_data_v2.xlsx"
 WORD_FILE = "mediflow_report.docx"
 GEMINI_HARDCODED_KEY = ""
 
+
+def resolve_gemini_key(explicit_key: str = "") -> str:
+    secret_key = ""
+    try:
+        if "GEMINI_API_KEY" in st.secrets:
+            secret_key = str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        secret_key = ""
+
+    env_key = os.getenv("GEMINI_API_KEY", "").strip()
+    hardcoded = GEMINI_HARDCODED_KEY.strip()
+    if hardcoded == "ضع_مفتاح_GEMINI_هنا":
+        hardcoded = ""
+
+    for candidate in [secret_key, env_key, (explicit_key or "").strip(), hardcoded]:
+        if candidate:
+            return candidate
+    return ""
+
+
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 if "doctor_name" not in st.session_state:
     st.session_state.doctor_name = "د. اوس"
 if "gemini_api_key" not in st.session_state:
-    st.session_state.gemini_api_key = GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")
+    st.session_state.gemini_api_key = resolve_gemini_key()
 if "records" not in st.session_state:
     st.session_state.records = []
 if "last_dose_result" not in st.session_state:
@@ -110,7 +130,14 @@ def inject_modern_theme():
         }
 
         @media (max-width: 768px) {
-            section[data-testid="stSidebar"] {
+            section[data-testid="stSidebar"][aria-expanded="false"] {
+                display: none !important;
+                width: 0px !important;
+                min-width: 0px !important;
+            }
+
+            section[data-testid="stSidebar"][aria-expanded="true"] {
+                display: block !important;
                 width: 260px !important;
                 min-width: 260px !important;
                 max-width: 82vw !important;
@@ -226,7 +253,6 @@ inject_modern_theme()
 
 
 def determine_dose_quantity_only(age: int, weight: float, temp: float, note: str = "") -> dict:
-    # حساب الكمية فقط حسب الوزن والعمر والحرارة
     if temp < 36.0:
         dose_amount = "0 mg"
         basis = f"الحرارة منخفضة ({temp}°C) — لا تُعطى جرعة خافض حرارة"
@@ -262,9 +288,7 @@ def ask_gemini_clean(
     temp: float,
     last_dose: dict | None,
 ) -> str:
-    key = (api_key or GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")).strip()
-    if key == "ضع_مفتاح_GEMINI_هنا":
-        key = ""
+    key = resolve_gemini_key(api_key)
     if key and GENAI_AVAILABLE:
         try:
             client = genai.Client(api_key=key)
@@ -309,7 +333,7 @@ def ask_gemini_clean(
 
             last_err_text = ""
             for model_name in candidates[:5]:
-                for _ in range(2):
+                for attempt in range(3):
                     try:
                         response = client.models.generate_content(
                             model=model_name,
@@ -319,8 +343,8 @@ def ask_gemini_clean(
                             return response.text.strip()
                     except Exception as e:
                         last_err_text = f"[{model_name}] {str(e)}"
-                        if "503" in last_err_text or "UNAVAILABLE" in last_err_text:
-                            time.sleep(1.0)
+                        if any(code in last_err_text for code in ["503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED"]):
+                            time.sleep(1.2 * (attempt + 1))
                             continue
                         break
 
@@ -343,7 +367,7 @@ def ask_gemini_clean(
             return f"الناتج: **{a * b}**"
         return f"الناتج: **{'غير معرف' if b == 0 else round(a / b, 4)}**"
 
-    return "يرجى وضع مفتاح Gemini API داخل المتغير GEMINI_HARDCODED_KEY في الكود لتفعيل محادثة Gemini."
+    return "يرجى إضافة مفتاح Gemini API في Secrets لتفعيل محادثة Gemini."
 
 
 def save_to_excel(row: dict) -> str:
@@ -603,7 +627,7 @@ if not st.session_state.authenticated:
                 elif not clean_doc.startswith(("د.", "د ", "دكتور")):
                     clean_doc = f"د. {clean_doc}"
                 st.session_state.doctor_name = clean_doc
-                st.session_state.gemini_api_key = GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")
+                st.session_state.gemini_api_key = resolve_gemini_key()
                 st.session_state.authenticated = True
                 if st.session_state.nurse_shift_owner != clean_doc:
                     st.session_state.nurse_shift_owner = clean_doc
@@ -634,9 +658,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-active_key = (st.session_state.gemini_api_key or GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")).strip()
-if active_key == "ضع_مفتاح_GEMINI_هنا":
-    active_key = ""
+active_key = resolve_gemini_key(st.session_state.gemini_api_key)
+st.session_state.gemini_api_key = active_key
 
 m1, m2, m3, m4, m5 = st.columns(5)
 with m1:
@@ -705,12 +728,10 @@ with c_in:
     temp = st.number_input("درجة الحرارة (°C)", min_value=30.0, max_value=45.0, value=38.2, step=0.1)
     note = st.text_input("ملاحظة إضافية (اختياري)", placeholder="ملاحظات إضافية...")
 
-    # الزر الأول: تحديد كمية الجرعة فقط
     if st.button("تحديد كمية الجرعة", type="primary", use_container_width=True):
         st.session_state.last_dose_result = determine_dose_quantity_only(age, weight, temp, note)
         st.success("تم تحديد كمية الجرعة حسب الوزن والعمر والحرارة.")
 
-    # الزر الثاني: حفظ المعلومات منفصل عنه تماماً
     if st.button("حفظ المعلومات", use_container_width=True):
         current_dose = st.session_state.last_dose_result or determine_dose_quantity_only(age, weight, temp, note)
         st.session_state.last_dose_result = current_dose
