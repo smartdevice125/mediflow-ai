@@ -1,5 +1,6 @@
 import os
 import re
+import socket
 import time
 from datetime import datetime
 import streamlit as st
@@ -24,168 +25,325 @@ except ImportError:
     DOCX_AVAILABLE = False
 
 st.set_page_config(
-    page_title="MediFlow AI",
+    page_title="MediFlow AI — Clinical & AI Suite",
     page_icon="🩺",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 ACCESS_PIN = "2004"
 EXCEL_FILE = "mediflow_data_v2.xlsx"
 WORD_FILE = "mediflow_report.docx"
-GEMINI_HARDCODED_KEY = ""
+
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
+if "doctor_name" not in st.session_state:
+    st.session_state.doctor_name = "د. اوس"
+if "gemini_api_key" not in st.session_state:
+    st.session_state.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
+if "records" not in st.session_state:
+    st.session_state.records = []
+if "last_dose_result" not in st.session_state:
+    st.session_state.last_dose_result = None
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "nurse_shift_start" not in st.session_state:
+    st.session_state.nurse_shift_start = time.time()
+if "nurse_shift_owner" not in st.session_state:
+    st.session_state.nurse_shift_owner = ""
+if "nurse_shift_paused" not in st.session_state:
+    st.session_state.nurse_shift_paused = False
+if "nurse_shift_paused_sec" not in st.session_state:
+    st.session_state.nurse_shift_paused_sec = 0
 
 
-def get_api_key() -> str:
-    try:
-        if "GEMINI_API_KEY" in st.secrets and str(st.secrets["GEMINI_API_KEY"]).strip():
-            return str(st.secrets["GEMINI_API_KEY"]).strip()
-    except Exception:
-        pass
-    env_k = os.getenv("GEMINI_API_KEY", "").strip()
-    if env_k:
-        return env_k
-    hc = GEMINI_HARDCODED_KEY.strip()
-    if hc and hc != "ضع_مفتاح_GEMINI_هنا":
-        return hc
-    return ""
-
-
-for key, val in {
-    "authenticated": False,
-    "doctor_name": "د. اوس",
-    "records": [],
-    "last_dose_result": None,
-    "messages": [],
-    "nurse_shift_start": time.time(),
-    "nurse_shift_owner": "",
-    "nurse_shift_paused": False,
-    "nurse_shift_paused_sec": 0,
-}.items():
-    if key not in st.session_state:
-        st.session_state[key] = val
-
-
-def get_shift_seconds() -> int:
-    doc = st.session_state.doctor_name.strip()
-    if doc and doc != st.session_state.nurse_shift_owner:
-        st.session_state.nurse_shift_owner = doc
+def get_shift_elapsed_seconds() -> int:
+    active_doctor = st.session_state.doctor_name.strip()
+    if active_doctor and active_doctor != st.session_state.nurse_shift_owner:
+        st.session_state.nurse_shift_owner = active_doctor
         st.session_state.nurse_shift_start = time.time()
         st.session_state.nurse_shift_paused = False
         st.session_state.nurse_shift_paused_sec = 0
+
     if st.session_state.nurse_shift_paused:
         return max(0, int(st.session_state.nurse_shift_paused_sec))
     return max(0, int(time.time() - st.session_state.nurse_shift_start))
 
 
-def fmt_duration(sec: int) -> str:
-    s = max(0, int(sec))
-    m, s = divmod(s, 60)
-    h, m = divmod(m, 60)
-    return f"{h:02d}:{m:02d}:{s:02d}"
+def format_shift_duration(seconds: int) -> str:
+    sec = max(0, int(seconds))
+    mins, secs = divmod(sec, 60)
+    hrs, mins = divmod(mins, 60)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d}"
 
 
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
-    html, body, [class*="css"] {
-        font-family: 'Cairo', sans-serif;
-        direction: RTL;
-    }
-    .stApp {
-        background: linear-gradient(160deg, #102038 0%, #090f1c 60%, #060911 100%);
-        color: #f1f5f9;
-    }
-    section[data-testid="stSidebar"] * {
-        word-break: normal !important;
-        overflow-wrap: break-word !important;
-        white-space: normal !important;
-    }
-    @media (max-width: 900px) {
-        section[data-testid="stSidebar"] {
-            width: 260px !important;
-            min-width: 260px !important;
-            max-width: 80vw !important;
+def get_local_ip() -> str:
+    return ""
+
+
+def inject_modern_theme():
+    st.markdown(
+        """
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+
+        html, body, [class*="css"] {
+            font-family: 'Cairo', sans-serif;
+            direction: RTL;
         }
-    }
-    .box-card {
-        background: rgba(15, 23, 42, 0.82);
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        border-radius: 16px;
-        padding: 18px;
-        margin-bottom: 14px;
-    }
-    .stat-box {
-        background: rgba(30, 41, 59, 0.88);
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        border-radius: 12px;
-        padding: 10px;
-        text-align: center;
-    }
-    .stat-title { font-size: 0.8rem; color: #94a3b8; }
-    .stat-val { font-size: 1.05rem; font-weight: 700; color: #38bdf8; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+
+        .stApp {
+            background: radial-gradient(circle at top right, #132238 0%, #0b1120 48%, #070b14 100%);
+            color: #f1f5f9;
+        }
+
+        section[data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #0f172a 0%, #090e1a 100%);
+            border-left: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .hero-card {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(99, 102, 241, 0.14));
+            border: 1px solid rgba(125, 211, 252, 0.25);
+            border-radius: 20px;
+            padding: 22px 26px;
+            margin-bottom: 18px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+        }
+
+        .hero-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            margin: 0 0 6px 0;
+            color: #ffffff;
+        }
+
+        .hero-sub {
+            color: #cbd5e1;
+            font-size: 0.98rem;
+            margin: 0;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 18px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+        }
+
+        .metric-pill {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 14px;
+            padding: 12px 14px;
+            text-align: center;
+        }
+
+        .metric-label {
+            font-size: 0.82rem;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+
+        .metric-val {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+
+        .dose-box-amount {
+            background: rgba(16, 185, 129, 0.16);
+            border-right: 4px solid #34d399;
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 10px;
+            color: #d1fae5;
+            font-size: 1.08rem;
+        }
+
+        .dose-box-note {
+            background: rgba(14, 165, 233, 0.12);
+            border-right: 4px solid #38bdf8;
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: #e0f2fe;
+        }
+
+        .stButton > button {
+            border-radius: 12px !important;
+            font-weight: 700 !important;
+            padding: 0.58rem 1rem !important;
+            transition: all 0.2s ease !important;
+        }
+
+        .stButton > button:hover {
+            transform: translateY(-1px);
+        }
+
+        div[data-testid="stChatMessage"] {
+            border-radius: 16px;
+            padding: 10px 14px;
+            margin-bottom: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            background: rgba(15, 23, 42, 0.72);
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
-def calc_dose(age: int, weight: float, temp: float, note: str = "") -> dict:
+inject_modern_theme()
+
+
+def determine_dose_quantity_only(age: int, weight: float, temp: float, note: str = "") -> dict:
+    # حساب الكمية فقط حسب الوزن والعمر والحرارة
     if temp < 36.0:
-        amt = "0 mg"
+        dose_amount = "0 mg"
         basis = f"الحرارة منخفضة ({temp}°C) — لا تُعطى جرعة خافض حرارة"
     elif temp < 38.0:
-        amt = "0 mg"
-        basis = f"الحرارة طبيعية ({temp}°C) — لا حاجة لجرعة خافض حرارة"
+        dose_amount = "0 mg"
+        basis = f"الحرارة ضمن الحدود الطبيعية ({temp}°C) — لا حاجة لجرعة خافض حرارة"
     else:
         raw_mg = round(weight * 12.0, 1)
-        cap = 1000.0 if age >= 12 else 500.0
-        final_mg = min(raw_mg, cap)
-        cap_txt = "حد أقصى 1000 mg (12+ سنة)" if age >= 12 else "حد أقصى 500 mg (أقل من 12 سنة)"
-        amt = f"{final_mg} mg"
-        basis = f"حرارة مرتفعة ({temp}°C) | وزن {weight} كغم | عمر {age} سنة ({cap_txt})"
-    summary = f"العمر: {age} | الوزن: {weight} كغم | الحرارة: {temp}°C | الجرعة: {amt} | {basis}"
+        max_single_dose = 1000.0 if age >= 12 else 500.0
+        final_mg = min(raw_mg, max_single_dose)
+        age_cap_label = "حد أقصى للجرعة الواحدة 1000 mg (عمر 12+)" if age >= 12 else "حد أقصى للجرعة الواحدة 500 mg (عمر أقل من 12)"
+        dose_amount = f"{final_mg} mg"
+        basis = f"حرارة مرتفعة ({temp}°C) | وزن {weight} كغم | عمر {age} سنة ({age_cap_label})"
+
+    summary = f"العمر: {age} سنة | الوزن: {weight} كغم | الحرارة: {temp}°C | كمية الجرعة: {dose_amount} | {basis}"
     if note.strip():
         summary += f" | ملاحظة: {note.strip()}"
-    return {"dose_amount": amt, "basis": basis, "summary": summary}
+
+    return {
+        "dose_amount": dose_amount,
+        "basis": basis,
+        "summary": summary,
+    }
 
 
-def ask_gemini(prompt: str, history: list[dict], doc_name: str, age: int, weight: float, temp: float, last_dose: dict | None) -> str:
-    api_key = get_api_key()
-    if not api_key:
-        return "أضف GEMINI_API_KEY في Streamlit Secrets لتفعيل الذكاء الاصطناعي."
-    if not GENAI_AVAILABLE:
-        return "مكتبة google-genai غير مثبتة."
+def ask_gemini_clean(
+    prompt: str,
+    api_key: str,
+    history: list[dict],
+    name: str,
+    age: int,
+    weight: float,
+    temp: float,
+    last_dose: dict | None,
+) -> str:
+    key = api_key.strip()
+    if key and GENAI_AVAILABLE:
+        try:
+            client = genai.Client(api_key=key)
 
-    ctx = f"أنت مساعد طبي ذكي في MediFlow AI. الطبيب: {doc_name}. بيانات المريض: عمر={age}، وزن={weight} كغم، حرارة={temp}°C."
-    if last_dose:
-        ctx += f" آخر جرعة محددة: {last_dose['dose_amount']}."
+            context_lines = [
+                f"أنت مساعد ذكي ضمن تطبيق MediFlow AI. الطبيب/المستخدم الحالي: {name}.",
+                f"البيانات الحالية في الواجهة العلوية: العمر={age} سنة، الوزن={weight} كغم، الحرارة={temp}°C.",
+            ]
+            if last_dose:
+                context_lines.append(
+                    f"آخر كمية جرعة محددة: {last_dose['dose_amount']} ({last_dose['basis']})."
+                )
 
-    convo = ctx + "\n\nالمحادثة:\n"
-    for m in history[-6:]:
-        role = "المستخدم" if m["role"] == "user" else "المساعد"
-        convo += f"{role}: {m['content']}\n"
-    convo += f"المستخدم: {prompt}\nالمساعد:"
+            recent_history = history[-6:]
+            conversation_text = "\n".join(context_lines) + "\n\nسجل المحادثة:\n"
+            for m in recent_history:
+                role_label = "المستخدم" if m["role"] == "user" else "المساعد"
+                conversation_text += f"{role_label}: {m['content']}\n"
+            conversation_text += f"المستخدم: {prompt}\nالمساعد:"
 
-    try:
-        client = genai.Client(api_key=api_key)
-        res = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=convo,
-        )
-        if res and getattr(res, "text", None):
-            return res.text.strip()
-        return "لم يرجع الذكاء نصاً، حاول مرة ثانية."
-    except Exception as e:
-        return f"خطأ من Gemini: {str(e)[:220]}"
+            discovered_models = []
+            try:
+                for m in client.models.list():
+                    m_name = getattr(m, "name", "")
+                    if m_name:
+                        clean = m_name.replace("models/", "")
+                        low_c = clean.lower()
+                        if "gemini" in low_c and not any(x in low_c for x in ["embedding", "imagen", "veo", "aqa"]):
+                            discovered_models.append(clean)
+            except Exception as list_err:
+                return f"خطأ أثناء جلب النماذج: {str(list_err)[:220]}"
+
+            candidates = []
+            for preferred in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+                if preferred in discovered_models and preferred not in candidates:
+                    candidates.append(preferred)
+            for item in discovered_models:
+                if item not in candidates:
+                    candidates.append(item)
+            if not candidates:
+                candidates = ["gemini-2.5-flash", "gemini-2.0-flash"]
+
+            last_err_text = ""
+            for model_name in candidates[:5]:
+                for _ in range(2):
+                    try:
+                        response = client.models.generate_content(
+                            model=model_name,
+                            contents=conversation_text,
+                        )
+                        if response and getattr(response, "text", None):
+                            return response.text.strip()
+                    except Exception as e:
+                        last_err_text = f"[{model_name}] {str(e)}"
+                        if "503" in last_err_text or "UNAVAILABLE" in last_err_text:
+                            time.sleep(1.0)
+                            continue
+                        break
+
+            return f"فشل الاتصال بالنماذج. آخر تفصيل: {last_err_text[:220]}"
+
+        except Exception as outer_err:
+            return f"خطأ غير متوقع في Gemini: {str(outer_err)[:220]}"
+
+    math_match = re.fullmatch(
+        r"\s*([0-9]+(?:\.[0-9]+)?)\s*([\+\-\*\/])\s*([0-9]+(?:\.[0-9]+)?)\s*",
+        prompt.strip().lower(),
+    )
+    if math_match:
+        a, op, b = float(math_match.group(1)), math_match.group(2), float(math_match.group(3))
+        if op == "+":
+            return f"الناتج: **{a + b}**"
+        if op == "-":
+            return f"الناتج: **{a - b}**"
+        if op == "*":
+            return f"الناتج: **{a * b}**"
+        return f"الناتج: **{'غير معرف' if b == 0 else round(a / b, 4)}**"
+
+    return "أدخل مفتاح Gemini API من الشريط الجانبي لتفعيل محادثة Gemini."
 
 
-def save_excel(row: dict) -> str:
+def save_to_excel(row: dict) -> str:
+    headers = [
+        "اسم الدكتور",
+        "تاريخ ووقت الحفظ",
+        "وقت المناوبة",
+        "العمر",
+        "الوزن (كغم)",
+        "الحرارة (°C)",
+        "كمية الجرعة",
+        "الأساس الحسابي",
+        "الملخص",
+    ]
+    values = [
+        row["اسم الدكتور"],
+        row["تاريخ ووقت الحفظ"],
+        row["وقت المناوبة"],
+        row["العمر"],
+        row["الوزن (كغم)"],
+        row["الحرارة (°C)"],
+        row["كمية الجرعة"],
+        row["الأساس الحسابي"],
+        row["الملخص"],
+    ]
+
     if not OPENPYXL_AVAILABLE:
         return ""
-    headers = ["اسم الدكتور", "تاريخ ووقت الحفظ", "وقت المناوبة", "العمر", "الوزن (كغم)", "الحرارة (°C)", "كمية الجرعة", "الأساس الحسابي", "الملخص"]
-    values = [row[h] for h in headers]
+
     if os.path.exists(EXCEL_FILE):
         wb = load_workbook(EXCEL_FILE)
         ws = wb.active
@@ -194,235 +352,219 @@ def save_excel(row: dict) -> str:
         ws = wb.active
         ws.title = "MediFlow Records"
         ws.append(headers)
+
     ws.append(values)
     wb.save(EXCEL_FILE)
-    return EXCEL_FILE
+    return os.path.abspath(EXCEL_FILE)
 
 
-def save_word(records: list[dict]) -> str:
+def save_to_word(records: list) -> str:
     if not DOCX_AVAILABLE:
         return ""
+
     doc = Document()
     doc.add_heading("تقرير MediFlow AI", level=1)
-    headers = ["اسم الدكتور", "تاريخ ووقت الحفظ", "وقت المناوبة", "العمر", "الوزن (كغم)", "الحرارة (°C)", "كمية الجرعة", "الأساس الحسابي"]
-    tbl = doc.add_table(rows=1, cols=len(headers))
-    tbl.style = "Table Grid"
+
+    headers = ["اسم الدكتور", "تاريخ ووقت الحفظ", "وقت المناوبة", "العمر", "الوزن", "الحرارة", "كمية الجرعة", "الأساس الحسابي"]
+    table = doc.add_table(rows=1, cols=len(headers))
+    table.style = "Table Grid"
+
     for i, h in enumerate(headers):
-        tbl.rows[0].cells[i].text = h
+        table.rows[0].cells[i].text = h
+
     for r in records:
-        cells = tbl.add_row().cells
-        for i, h in enumerate(headers):
-            cells[i].text = str(r.get(h, ""))
+        cells = table.add_row().cells
+        cells[0].text = str(r["اسم الدكتور"])
+        cells[1].text = str(r["تاريخ ووقت الحفظ"])
+        cells[2].text = str(r["وقت المناوبة"])
+        cells[3].text = str(r["العمر"])
+        cells[4].text = str(r["الوزن (كغم)"])
+        cells[5].text = str(r["الحرارة (°C)"])
+        cells[6].text = str(r["كمية الجرعة"])
+        cells[7].text = str(r["الأساس الحسابي"])
+
     doc.save(WORD_FILE)
-    return WORD_FILE
+    return os.path.abspath(WORD_FILE)
 
 
 @st.fragment(run_every=1)
-def nurse_timer_card():
+def render_nurse_shift_card():
+    nurse_shift_str = format_shift_duration(get_shift_elapsed_seconds())
     st.markdown(
-        f'<div class="stat-box"><div class="stat-title">مناوبة الممرض</div><div class="stat-val">{fmt_duration(get_shift_seconds())}</div></div>',
+        f'<div class="metric-pill"><div class="metric-label">مناوبة الممرض</div><div class="metric-val">{nurse_shift_str}</div></div>',
         unsafe_allow_html=True,
     )
 
 
-def voice_bar(last_reply: str = ""):
-    clean = re.sub(r"[*_`#>-]", "", last_reply or "").strip()
-    clean = clean.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+def render_voice_chat_controls(last_assistant_reply: str = ""):
+    cleaned_reply = re.sub(r"[*_`#>-]", "", last_assistant_reply or "").strip()
+    cleaned_reply = cleaned_reply.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
     components.html(
         f"""
-        <div dir="rtl" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:rgba(30,41,59,0.75); border:1px solid rgba(148,163,184,0.2); border-radius:12px; padding:10px; font-family:'Cairo',sans-serif;">
-            <button id="micBtn" type="button" onclick="startMic()" style="background:#0ea5e9; color:#fff; border:none; border-radius:9px; padding:7px 12px; font-weight:700; cursor:pointer;">🎤 تحدث الآن</button>
-            <input id="voiceTxt" type="text" placeholder="الكلام الصوتي يظهر هنا..." style="flex:1; min-width:150px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:9px; padding:7px 10px;" />
-            <button type="button" onclick="moveToChat()" style="background:#10b981; color:#fff; border:none; border-radius:9px; padding:7px 12px; font-weight:700; cursor:pointer;">نقل للإرسال</button>
-            <button type="button" onclick="readReply()" style="background:#6366f1; color:#fff; border:none; border-radius:9px; padding:7px 12px; font-weight:700; cursor:pointer;">🔊 نطق الرد</button>
-            <button type="button" onclick="stopReply()" style="background:#475569; color:#fff; border:none; border-radius:9px; padding:7px 10px; font-weight:700; cursor:pointer;">🔇 إيقاف</button>
+        <div dir="rtl" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:rgba(30,41,59,0.72); border:1px solid rgba(148,163,184,0.22); border-radius:14px; padding:10px 12px; font-family:'Cairo',sans-serif;">
+            <button id="micBtn" type="button" onclick="toggleSpeechMic()" style="background:#0ea5e9; color:#ffffff; border:none; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                🎤 تحدث الآن
+            </button>
+            <input id="speechBox" type="text" placeholder="سؤالك بالصوت ينزل هنا كتابة..." style="flex:1; min-width:160px; background:rgba(15,23,42,0.9); color:#f1f5f9; border:1px solid rgba(148,163,184,0.28); border-radius:10px; padding:8px 12px; font-size:0.95rem; outline:none;" />
+            <button type="button" onclick="copyToStreamlitChat()" style="background:#10b981; color:#ffffff; border:none; border-radius:10px; padding:8px 12px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                نقل للإرسال
+            </button>
+            <button type="button" onclick="speakLastReply()" style="background:#6366f1; color:#ffffff; border:none; border-radius:10px; padding:8px 12px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                🔊 نطق الرد
+            </button>
+            <button type="button" onclick="stopSpeaking()" style="background:#475569; color:#ffffff; border:none; border-radius:10px; padding:8px 10px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                🔇 إيقاف
+            </button>
         </div>
-        <div id="vStatus" dir="rtl" style="color:#94a3b8; font-size:0.78rem; margin-top:4px; font-family:'Cairo',sans-serif;">جاهز للتحدث الصوتي ونطق الردود.</div>
+        <div id="micStatus" dir="rtl" style="color:#94a3b8; font-size:0.8rem; margin-top:4px; font-family:'Cairo',sans-serif;">
+            اضغط "تحدث الآن" للسؤال بالصوت، ثم "نقل للإرسال" لوضع النص في خانة الإرسال أدناه.
+        </div>
         <script>
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let rec = null, listening = false;
-        const replyText = "{clean}";
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let isRecording = false;
+        const latestReplyText = "{cleaned_reply}";
 
-        function startMic() {{
+        function toggleSpeechMic() {{
             const btn = document.getElementById("micBtn");
-            const stBox = document.getElementById("vStatus");
-            const inp = document.getElementById("voiceTxt");
-            if (!SR) {{ stBox.textContent = "المتصفح لا يدعم المايك المباشر؛ اكتب هنا ثم اضغط نقل للإرسال."; return; }}
-            if (!listening) {{
-                rec = new SR();
-                rec.lang = "ar-IQ";
-                rec.interimResults = true;
-                rec.onstart = () => {{ listening = true; btn.textContent = "⏹️ إيقاف"; btn.style.background = "#ef4444"; stBox.textContent = "جاري الاستماع..."; }};
-                rec.onresult = (e) => {{
-                    let t = "";
-                    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-                    inp.value = t.trim();
-                }};
-                rec.onerror = (e) => {{ stBox.textContent = "تنبيه: " + (e.error || "المايك"); }};
-                rec.onend = () => {{ listening = false; btn.textContent = "🎤 تحدث الآن"; btn.style.background = "#0ea5e9"; stBox.textContent = "انتهى الاستماع."; }};
-                rec.start();
-            }} else if (rec) {{ rec.stop(); }}
-        }}
+            const status = document.getElementById("micStatus");
+            const box = document.getElementById("speechBox");
 
-        function moveToChat() {{
-            const txt = document.getElementById("voiceTxt").value.trim();
-            const stBox = document.getElementById("vStatus");
-            if (!txt) {{ stBox.textContent = "لا يوجد نص لنقله."; return; }}
-            const ta = window.parent.document.querySelector('textarea[data-testid="stChatInputTextArea"]');
-            if (ta) {{
-                const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;
-                setter.call(ta, txt);
-                ta.dispatchEvent(new Event("input", {{ bubbles: true }}));
-                ta.focus();
-                stBox.textContent = "تم النقل لخانة الإرسال — اضغط إرسال (↑).";
+            if (!SpeechRecognition) {{
+                status.textContent = "المتصفح لا يدعم المايك المباشر هنا؛ استخدم مايك الكيبورد أو اكتب النص ثم اضغط نقل للإرسال.";
+                box.focus();
+                return;
+            }}
+
+            if (!isRecording) {{
+                recognition = new SpeechRecognition();
+                recognition.lang = "ar-IQ";
+                recognition.interimResults = true;
+                recognition.continuous = false;
+
+                recognition.onstart = () => {{
+                    isRecording = true;
+                    btn.textContent = "⏹️ إيقاف المايك";
+                    btn.style.background = "#ef4444";
+                    status.textContent = "جاري الاستماع لصوتك...";
+                }};
+
+                recognition.onresult = (event) => {{
+                    let transcript = "";
+                    for (let i = 0; i < event.results.length; i++) {{
+                        transcript += event.results[i][0].transcript;
+                    }}
+                    box.value = transcript.trim();
+                }};
+
+                recognition.onerror = (event) => {{
+                    status.textContent = "تنبيه المايك: " + (event.error || "تأكد من صلاحية المايك");
+                }};
+
+                recognition.onend = () => {{
+                    isRecording = false;
+                    btn.textContent = "🎤 تحدث الآن";
+                    btn.style.background = "#0ea5e9";
+                    status.textContent = box.value.trim() ? "تم تحويل الصوت إلى نص — اضغط نقل للإرسال." : "انتهى الاستماع.";
+                }};
+
+                recognition.start();
+            }} else if (recognition) {{
+                recognition.stop();
             }}
         }}
 
-        function readReply() {{
-            const stBox = document.getElementById("vStatus");
-            if (!replyText) {{ stBox.textContent = "لا يوجد رد لنطقه."; return; }}
-            if (!("speechSynthesis" in window)) {{ stBox.textContent = "المتصفح لا يدعم النطق."; return; }}
-            window.speechSynthesis.cancel();
-            const u = new SpeechSynthesisUtterance(replyText);
-            u.lang = "ar-SA";
-            stBox.textContent = "جاري نطق الرد...";
-            u.onend = () => {{ stBox.textContent = "انتهى النطق."; }};
-            window.speechSynthesis.speak(u);
+        function copyToStreamlitChat() {{
+            const box = document.getElementById("speechBox");
+            const status = document.getElementById("micStatus");
+            const text = box.value.trim();
+            if (!text) {{
+                status.textContent = "لا يوجد نص لنقله بعد.";
+                return;
+            }}
+            const parentDoc = window.parent.document;
+            const inputs = parentDoc.querySelectorAll('textarea[data-testid="stChatInputTextArea"], input[data-testid="stChatInputTextArea"]');
+            if (inputs && inputs.length > 0) {{
+                const target = inputs[inputs.length - 1];
+                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set
+                    || Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+                if (nativeSetter) {{
+                    nativeSetter.call(target, text);
+                }} else {{
+                    target.value = text;
+                }}
+                target.dispatchEvent(new Event("input", {{ bubbles: true }}));
+                target.focus();
+                status.textContent = "تم نقل النص إلى خانة الإرسال — اضغط زر الإرسال (↑).";
+            }} else {{
+                navigator.clipboard?.writeText(text);
+                status.textContent = "تم نسخ النص؛ الصقه في خانة الإرسال بالأسفل.";
+            }}
         }}
 
-        function stopReply() {{
-            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-            document.getElementById("vStatus").textContent = "تم إيقاف الصوت.";
+        function speakLastReply() {{
+            const status = document.getElementById("micStatus");
+            if (!latestReplyText) {{
+                status.textContent = "لا يوجد رد أخير لنطقه بعد.";
+                return;
+            }}
+            if (!("speechSynthesis" in window)) {{
+                status.textContent = "المتصفح لا يدعم نطق الصوت.";
+                return;
+            }}
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(latestReplyText);
+            utter.lang = "ar-SA";
+            utter.rate = 1.0;
+            status.textContent = "جاري نطق رد الذكاء الاصطناعي...";
+            utter.onend = () => {{
+                status.textContent = "انتهى نطق الرد.";
+            }};
+            window.speechSynthesis.speak(utter);
+        }}
+
+        function stopSpeaking() {{
+            if ("speechSynthesis" in window) {{
+                window.speechSynthesis.cancel();
+            }}
+            document.getElementById("micStatus").textContent = "تم إيقاف النطق الصوتي.";
         }}
         </script>
         """,
-        height=105,
+        height=112,
     )
 
 
+# ===================== شاشة تسجيل الدخول بالرمز السري 2004 واسم الدكتور =====================
 if not st.session_state.authenticated:
-    st.markdown('<div class="box-card" style="max-width:520px;margin:30px auto;text-align:center;"><h2>🩺 MediFlow AI</h2><p>تسجيل الدخول</p></div>', unsafe_allow_html=True)
-    _, mid, _ = st.columns([1, 1.4, 1])
-    with mid:
-        st.markdown('<div class="box-card">', unsafe_allow_html=True)
-        d_in = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
-        p_in = st.text_input("الرمز السري", type="password", max_chars=10)
-        if st.button("دخول", type="primary", use_container_width=True):
-            if p_in.strip() == ACCESS_PIN:
-                name = d_in.strip() or "دكتور"
-                if not name.startswith(("د.", "د ", "دكتور")):
-                    name = f"د. {name}"
-                st.session_state.doctor_name = name
-                st.session_state.authenticated = True
-                st.rerun()
-            else:
-                st.error("الرمز السري غير صحيح.")
-        st.markdown("</div>", unsafe_allow_html=True)
-    st.stop()
+    st.markdown(
+        """
+        <div class="hero-card" style="text-align:center; max-width:680px; margin: 28px auto 18px auto;">
+            <p class="hero-title">🩺 MediFlow AI</p>
+            <p class="hero-sub">بوابة الدخول الطبي — أدخل اسم الدكتور والرمز السري للمتابعة</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-has_key = bool(get_api_key())
-st.markdown(f'<div class="box-card"><h2>🩺 MediFlow AI — {st.session_state.doctor_name}</h2></div>', unsafe_allow_html=True)
+    _, center_col, _ = st.columns([1, 1.35, 1])
+    with center_col:
+        st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
+        st.markdown("### 🔐 تسجيل دخول الطبيب")
 
-s1, s2, s3, s4 = st.columns(4)
-with s1:
-    st.markdown(f'<div class="stat-box"><div class="stat-title">الطبيب</div><div class="stat-val">{st.session_state.doctor_name}</div></div>', unsafe_allow_html=True)
-with s2:
-    st.markdown(f'<div class="stat-box"><div class="stat-title">السجلات</div><div class="stat-val">{len(st.session_state.records)}</div></div>', unsafe_allow_html=True)
-with s3:
-    st.markdown(f'<div class="stat-box"><div class="stat-title">حالة Gemini</div><div class="stat-val">{"متصل" if has_key else "غير مضاف"}</div></div>', unsafe_allow_html=True)
-with s4:
-    nurse_timer_card()
-
-st.write("")
-
-with st.sidebar:
-    st.markdown("### ⚙️ الإعدادات")
-    new_doc = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
-    if new_doc.strip():
-        st.session_state.doctor_name = new_doc.strip()
-    lbl = "▶️ استئناف المناوبة" if st.session_state.nurse_shift_paused else "⏸️ إيقاف المناوبة"
-    if st.button(lbl, use_container_width=True):
-        if not st.session_state.nurse_shift_paused:
-            st.session_state.nurse_shift_paused_sec = get_shift_seconds()
-            st.session_state.nurse_shift_paused = True
-        else:
-            st.session_state.nurse_shift_start = time.time() - st.session_state.nurse_shift_paused_sec
-            st.session_state.nurse_shift_paused = False
-        st.rerun()
-    if st.button("🧹 مسح الدردشة", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
-    if st.button("🔒 تسجيل خروج", use_container_width=True):
-        st.session_state.authenticated = False
-        st.rerun()
-
-st.markdown('<div class="box-card">', unsafe_allow_html=True)
-st.markdown("### 💊 تحديد كمية الجرعة وحفظ المعلومات")
-c1, c2 = st.columns([1, 1.2], gap="large")
-with c1:
-    age = st.number_input("العمر (سنة)", min_value=1, max_value=120, value=22)
-    weight = st.number_input("الوزن (كغم)", min_value=1.0, max_value=300.0, value=70.0, step=0.5)
-    temp = st.number_input("الحرارة (°C)", min_value=30.0, max_value=45.0, value=38.2, step=0.1)
-    note = st.text_input("ملاحظة (اختياري)")
-    if st.button("تحديد كمية الجرعة", type="primary", use_container_width=True):
-        st.session_state.last_dose_result = calc_dose(age, weight, temp, note)
-        st.success("تم تحديد الجرعة.")
-    if st.button("حفظ المعلومات", use_container_width=True):
-        dose = st.session_state.last_dose_result or calc_dose(age, weight, temp, note)
-        st.session_state.last_dose_result = dose
-        row = {
-            "اسم الدكتور": st.session_state.doctor_name,
-            "تاريخ ووقت الحفظ": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "وقت المناوبة": fmt_duration(get_shift_seconds()),
-            "العمر": age,
-            "الوزن (كغم)": weight,
-            "الحرارة (°C)": temp,
-            "كمية الجرعة": dose["dose_amount"],
-            "الأساس الحسابي": dose["basis"],
-            "الملخص": dose["summary"],
-        }
-        st.session_state.records.append(row)
-        save_excel(row)
-        st.success("تم حفظ السجل.")
-
-with c2:
-    if st.session_state.last_dose_result:
-        d = st.session_state.last_dose_result
-        st.markdown(f"**كمية الجرعة:** {d['dose_amount']}")
-        st.markdown(f"**الأساس الحسابي:** {d['basis']}")
-        st.caption(d["summary"])
-    else:
-        st.info("اضغط **تحديد كمية الجرعة** لعرض النتيجة.")
-
-if st.session_state.records:
-    st.dataframe(st.session_state.records, use_container_width=True)
-    b1, b2 = st.columns(2)
-    with b1:
-        if os.path.exists(EXCEL_FILE):
-            with open(EXCEL_FILE, "rb") as f:
-                st.download_button("📥 تحميل Excel", f.read(), file_name=EXCEL_FILE, use_container_width=True)
-    with b2:
-        if st.button("📄 تصدير Word", use_container_width=True):
-            w_path = save_word(st.session_state.records)
-            if w_path and os.path.exists(w_path):
-                with open(w_path, "rb") as wf:
-                    st.download_button("📥 تحميل Word", wf.read(), file_name=WORD_FILE, use_container_width=True)
-st.markdown("</div>", unsafe_allow_html=True)
-
-st.markdown('<div class="box-card">', unsafe_allow_html=True)
-st.markdown("### 🤖 شات Gemini")
-last_ai = ""
-for m in st.session_state.messages:
-    with st.chat_message(m["role"]):
-        st.markdown(m["content"])
-    if m["role"] == "assistant":
-        last_ai = m["content"]
-
-voice_bar(last_ai)
-prompt = st.chat_input("اكتب رسالتك هنا...")
-if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    ans = ask_gemini(prompt, st.session_state.messages, st.session_state.doctor_name, age, weight, temp, st.session_state.last_dose_result)
-    st.session_state.messages.append({"role": "assistant", "content": ans})
-    st.rerun()
-st.markdown("</div>", unsafe_allow_html=True)
+        doc_input = st.text_input(
+            "اسم الدكتور",
+            value=st.session_state.doctor_name,
+            placeholder="مثال: د. علي حسن",
+        )
+        pin_input = st.text_input(
+            "الرمز السري للدخول",
+            value="",
+            type="password",
+            placeholder="أدخل الرمز السري",
+            max_chars=10,
+        )
+        key_input_login = st.text_input(
+            "مفتاح Gemini API (اختياري هنا ويمكن إضافته أو تعديله لاحقاً)",
+            value=st.session_state.gemini_api_key,
