@@ -4,6 +4,7 @@ import socket
 import time
 from datetime import datetime
 import streamlit as st
+import streamlit.components.v1 as components
 
 try:
     from google import genai
@@ -27,19 +28,20 @@ st.set_page_config(
     page_title="MediFlow AI — Clinical & AI Suite",
     page_icon="🩺",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 ACCESS_PIN = "2004"
 EXCEL_FILE = "mediflow_data_v2.xlsx"
 WORD_FILE = "mediflow_report.docx"
+GEMINI_HARDCODED_KEY = ""
 
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 if "doctor_name" not in st.session_state:
     st.session_state.doctor_name = "د. اوس"
 if "gemini_api_key" not in st.session_state:
-    st.session_state.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
+    st.session_state.gemini_api_key = GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")
 if "records" not in st.session_state:
     st.session_state.records = []
 if "last_dose_result" not in st.session_state:
@@ -99,6 +101,32 @@ def inject_modern_theme():
         section[data-testid="stSidebar"] {
             background: linear-gradient(180deg, #0f172a 0%, #090e1a 100%);
             border-left: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        section[data-testid="stSidebar"] * {
+            word-break: normal !important;
+            overflow-wrap: break-word !important;
+            white-space: normal !important;
+        }
+
+        @media (max-width: 768px) {
+            section[data-testid="stSidebar"] {
+                width: 260px !important;
+                min-width: 260px !important;
+                max-width: 82vw !important;
+            }
+
+            .hero-card {
+                padding: 16px 18px !important;
+            }
+
+            .hero-title {
+                font-size: 1.35rem !important;
+            }
+
+            .glass-panel {
+                padding: 14px !important;
+            }
         }
 
         .hero-card {
@@ -234,7 +262,9 @@ def ask_gemini_clean(
     temp: float,
     last_dose: dict | None,
 ) -> str:
-    key = api_key.strip()
+    key = (api_key or GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")).strip()
+    if key == "ضع_مفتاح_GEMINI_هنا":
+        key = ""
     if key and GENAI_AVAILABLE:
         try:
             client = genai.Client(api_key=key)
@@ -313,7 +343,7 @@ def ask_gemini_clean(
             return f"الناتج: **{a * b}**"
         return f"الناتج: **{'غير معرف' if b == 0 else round(a / b, 4)}**"
 
-    return "أدخل مفتاح Gemini API من الشريط الجانبي لتفعيل محادثة Gemini."
+    return "يرجى وضع مفتاح Gemini API داخل المتغير GEMINI_HARDCODED_KEY في الكود لتفعيل محادثة Gemini."
 
 
 def save_to_excel(row: dict) -> str:
@@ -395,6 +425,146 @@ def render_nurse_shift_card():
     )
 
 
+def render_voice_chat_controls(last_assistant_reply: str = ""):
+    cleaned_reply = re.sub(r"[*_`#>-]", "", last_assistant_reply or "").strip()
+    cleaned_reply = cleaned_reply.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+    components.html(
+        f"""
+        <div dir="rtl" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:rgba(30,41,59,0.72); border:1px solid rgba(148,163,184,0.22); border-radius:14px; padding:10px 12px; font-family:'Cairo',sans-serif;">
+            <button id="micBtn" type="button" onclick="toggleSpeechMic()" style="background:#0ea5e9; color:#ffffff; border:none; border-radius:10px; padding:8px 14px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                🎤 تحدث الآن
+            </button>
+            <input id="speechBox" type="text" placeholder="سؤالك بالصوت ينزل هنا كتابة..." style="flex:1; min-width:160px; background:rgba(15,23,42,0.9); color:#f1f5f9; border:1px solid rgba(148,163,184,0.28); border-radius:10px; padding:8px 12px; font-size:0.95rem; outline:none;" />
+            <button type="button" onclick="copyToStreamlitChat()" style="background:#10b981; color:#ffffff; border:none; border-radius:10px; padding:8px 12px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                نقل للإرسال
+            </button>
+            <button type="button" onclick="speakLastReply()" style="background:#6366f1; color:#ffffff; border:none; border-radius:10px; padding:8px 12px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                🔊 نطق الرد
+            </button>
+            <button type="button" onclick="stopSpeaking()" style="background:#475569; color:#ffffff; border:none; border-radius:10px; padding:8px 10px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                🔇 إيقاف
+            </button>
+        </div>
+        <div id="micStatus" dir="rtl" style="color:#94a3b8; font-size:0.8rem; margin-top:4px; font-family:'Cairo',sans-serif;">
+            اضغط "تحدث الآن" للسؤال بالصوت، ثم "نقل للإرسال" لوضع النص في خانة الإرسال أدناه.
+        </div>
+        <script>
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let isRecording = false;
+        const latestReplyText = "{cleaned_reply}";
+
+        function toggleSpeechMic() {{
+            const btn = document.getElementById("micBtn");
+            const status = document.getElementById("micStatus");
+            const box = document.getElementById("speechBox");
+
+            if (!SpeechRecognition) {{
+                status.textContent = "المتصفح لا يدعم المايك المباشر هنا؛ استخدم مايك الكيبورد أو اكتب النص ثم اضغط نقل للإرسال.";
+                box.focus();
+                return;
+            }}
+
+            if (!isRecording) {{
+                recognition = new SpeechRecognition();
+                recognition.lang = "ar-IQ";
+                recognition.interimResults = true;
+                recognition.continuous = false;
+
+                recognition.onstart = () => {{
+                    isRecording = true;
+                    btn.textContent = "⏹️ إيقاف المايك";
+                    btn.style.background = "#ef4444";
+                    status.textContent = "جاري الاستماع لصوتك...";
+                }};
+
+                recognition.onresult = (event) => {{
+                    let transcript = "";
+                    for (let i = 0; i < event.results.length; i++) {{
+                        transcript += event.results[i][0].transcript;
+                    }}
+                    box.value = transcript.trim();
+                }};
+
+                recognition.onerror = (event) => {{
+                    status.textContent = "تنبيه المايك: " + (event.error || "تأكد من صلاحية المايك");
+                }};
+
+                recognition.onend = () => {{
+                    isRecording = false;
+                    btn.textContent = "🎤 تحدث الآن";
+                    btn.style.background = "#0ea5e9";
+                    status.textContent = box.value.trim() ? "تم تحويل الصوت إلى نص — اضغط نقل للإرسال." : "انتهى الاستماع.";
+                }};
+
+                recognition.start();
+            }} else if (recognition) {{
+                recognition.stop();
+            }}
+        }}
+
+        function copyToStreamlitChat() {{
+            const box = document.getElementById("speechBox");
+            const status = document.getElementById("micStatus");
+            const text = box.value.trim();
+            if (!text) {{
+                status.textContent = "لا يوجد نص لنقله بعد.";
+                return;
+            }}
+            const parentDoc = window.parent.document;
+            const inputs = parentDoc.querySelectorAll('textarea[data-testid="stChatInputTextArea"], input[data-testid="stChatInputTextArea"]');
+            if (inputs && inputs.length > 0) {{
+                const target = inputs[inputs.length - 1];
+                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set
+                    || Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+                if (nativeSetter) {{
+                    nativeSetter.call(target, text);
+                }} else {{
+                    target.value = text;
+                }}
+                target.dispatchEvent(new Event("input", {{ bubbles: true }}));
+                target.focus();
+                status.textContent = "تم نقل النص إلى خانة الإرسال — اضغط زر الإرسال (↑).";
+            }} else {{
+                navigator.clipboard?.writeText(text);
+                status.textContent = "تم نسخ النص؛ الصقه في خانة الإرسال بالأسفل.";
+            }}
+        }}
+
+        function speakLastReply() {{
+            const status = document.getElementById("micStatus");
+            if (!latestReplyText) {{
+                status.textContent = "لا يوجد رد أخير لنطقه بعد.";
+                return;
+            }}
+            if (!("speechSynthesis" in window)) {{
+                status.textContent = "المتصفح لا يدعم نطق الصوت.";
+                return;
+            }}
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(latestReplyText);
+            utter.lang = "ar-SA";
+            utter.rate = 1.0;
+            status.textContent = "جاري نطق رد الذكاء الاصطناعي...";
+            utter.onend = () => {{
+                status.textContent = "انتهى نطق الرد.";
+            }};
+            window.speechSynthesis.speak(utter);
+        }}
+
+        function stopSpeaking() {{
+            if ("speechSynthesis" in window) {{
+                window.speechSynthesis.cancel();
+            }}
+            document.getElementById("micStatus").textContent = "تم إيقاف النطق الصوتي.";
+        }}
+        </script>
+        """,
+        height=112,
+    )
+
+
 # ===================== شاشة تسجيل الدخول بالرمز السري 2004 واسم الدكتور =====================
 if not st.session_state.authenticated:
     st.markdown(
@@ -424,11 +594,6 @@ if not st.session_state.authenticated:
             placeholder="أدخل الرمز السري",
             max_chars=10,
         )
-        key_input_login = st.text_input(
-            "مفتاح Gemini API (اختياري هنا ويمكن إضافته أو تعديله لاحقاً)",
-            value=st.session_state.gemini_api_key,
-            type="password",
-        )
 
         if st.button("دخول إلى النظام", type="primary", use_container_width=True):
             if pin_input.strip() == ACCESS_PIN:
@@ -438,7 +603,7 @@ if not st.session_state.authenticated:
                 elif not clean_doc.startswith(("د.", "د ", "دكتور")):
                     clean_doc = f"د. {clean_doc}"
                 st.session_state.doctor_name = clean_doc
-                st.session_state.gemini_api_key = key_input_login.strip()
+                st.session_state.gemini_api_key = GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")
                 st.session_state.authenticated = True
                 if st.session_state.nurse_shift_owner != clean_doc:
                     st.session_state.nurse_shift_owner = clean_doc
@@ -469,6 +634,10 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+active_key = (st.session_state.gemini_api_key or GEMINI_HARDCODED_KEY or os.getenv("GEMINI_API_KEY", "")).strip()
+if active_key == "ضع_مفتاح_GEMINI_هنا":
+    active_key = ""
+
 m1, m2, m3, m4, m5 = st.columns(5)
 with m1:
     st.markdown(
@@ -481,7 +650,7 @@ with m2:
         unsafe_allow_html=True,
     )
 with m3:
-    ai_status = "متصل وجاهز" if st.session_state.gemini_api_key.strip() else "بانتظار المفتاح"
+    ai_status = "متصل وجاهز" if active_key else "بانتظار المفتاح"
     st.markdown(
         f'<div class="metric-pill"><div class="metric-label">حالة Gemini</div><div class="metric-val">{ai_status}</div></div>',
         unsafe_allow_html=True,
@@ -501,13 +670,6 @@ with st.sidebar:
     updated_doc_name = st.text_input("اسم الدكتور", value=st.session_state.doctor_name)
     if updated_doc_name.strip():
         st.session_state.doctor_name = updated_doc_name.strip()
-
-    new_key = st.text_input(
-        "مفتاح Gemini API",
-        value=st.session_state.gemini_api_key,
-        type="password",
-    )
-    st.session_state.gemini_api_key = new_key
 
     shift_toggle_label = "▶️ استئناف المناوبة" if st.session_state.nurse_shift_paused else "⏸️ إيقاف المناوبة"
     if st.button(shift_toggle_label, use_container_width=True):
@@ -623,19 +785,21 @@ st.markdown("</div>", unsafe_allow_html=True)
 st.markdown('<div class="glass-panel">', unsafe_allow_html=True)
 st.markdown("### 🤖 القسم الثاني: شات محادثة Gemini")
 
-if not st.session_state.gemini_api_key.strip():
-    st.warning("أدخل مفتاح Gemini API في الشريط الجانبي لتفعيل محادثة Gemini.")
-
+last_ai_msg = ""
 for m in st.session_state.messages:
     with st.chat_message(m["role"]):
         st.markdown(m["content"])
+    if m["role"] == "assistant":
+        last_ai_msg = m["content"]
+
+render_voice_chat_controls(last_ai_msg)
 
 chat_prompt = st.chat_input("اكتب رسالتك هنا...")
 if chat_prompt:
     st.session_state.messages.append({"role": "user", "content": chat_prompt})
     reply = ask_gemini_clean(
         prompt=chat_prompt,
-        api_key=st.session_state.gemini_api_key,
+        api_key=active_key,
         history=st.session_state.messages,
         name=st.session_state.doctor_name,
         age=age,
